@@ -8,3 +8,5 @@ data/*/
 output/
 .ds_store
 .DS_Store
+pyproject.toml
+pdm.lock
