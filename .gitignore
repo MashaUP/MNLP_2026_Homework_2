@@ -1,0 +1,11 @@
+.py[cod]
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.pdm-python
+data/*/
+data/
+output/
+.ds_store
+.DS_Store
