@@ -5,7 +5,6 @@ __pycache__/
 .ruff_cache/
 .pdm-python
 data/*/
-data/
 output/
 .ds_store
 .DS_Store
