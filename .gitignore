@@ -5,7 +5,7 @@ __pycache__/
 .ruff_cache/
 .pdm-python
 data/*/
-output/
+output/models
 .ds_store
 .DS_Store
 pyproject.toml

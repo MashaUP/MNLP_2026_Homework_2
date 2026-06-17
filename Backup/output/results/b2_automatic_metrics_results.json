@@ -1,0 +1,27 @@
+{
+    "Qwen3_Baseline": {
+        "EM": 0.0,
+        "subEM": 5.6000000000000005,
+        "METEOR": 5.2689621234685635
+    },
+    "Qwen3_Oracle": {
+        "EM": 0.05,
+        "subEM": 50.1,
+        "METEOR": 35.26936516227604
+    },
+    "SmolLM2_Baseline": {
+        "EM": 0.0,
+        "subEM": 6.75,
+        "METEOR": 6.438549640785607
+    },
+    "SmolLM2_RAG": {
+        "EM": 0.95,
+        "subEM": 43.15,
+        "METEOR": 28.570238234225375
+    },
+    "SmolLM2_Oracle": {
+        "EM": 1.35,
+        "subEM": 46.1,
+        "METEOR": 30.955586048344262
+    }
+}

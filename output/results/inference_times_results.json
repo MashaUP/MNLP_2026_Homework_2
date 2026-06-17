@@ -1,0 +1,11 @@
+{
+    "Qwen3_Baseline": 172.32,
+    "Qwen3_RAG": 388.44,
+    "Qwen3_Oracle": 235.79,
+    "SmolLM2_Baseline": 160.91,
+    "SmolLM2_RAG": 251.43,
+    "SmolLM2_Oracle": 150.02,
+    "SmolLM2_FewShot": 280.0,
+    "SmolLM2_Wikidata": 120.0,
+    "SmolLM2_Finetuned": 412.08
+}
