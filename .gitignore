@@ -3,6 +3,7 @@ __pycache__/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
+.cache/
 .pdm-python
 data/*/
 output/models
@@ -10,3 +11,8 @@ output/models
 .DS_Store
 pyproject.toml
 pdm.lock
+.pycache_tmp/
+sshcommnd.txt
+annotate_csv_tui.py
+tmp/
+merge.py

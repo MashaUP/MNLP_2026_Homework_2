@@ -124,22 +124,33 @@ METEOR Score     : 28.93%
 BERTScore F1     : 89.49%
 ============================================
 
-=== [A4] SMOLLM2 FINE-TUNED RAG INFERENCE TIME ===
-SmolLM2 Finetuned: 412.08 seconds
+=== [A4] QWEN3-1.7B RAG INFERENCE TIME ===
+Qwen3-1.7B Pre-Fine-Tune: 150.98 seconds
+Qwen3-1.7B Fine-Tuned   : 268.36 seconds
 -----------------------------------
 
-=== [A4] SMOLLM2 FINE-TUNED RAG AUTOMATIC METRICS ===
-[SmolLM2_Finetuned]
-Exact Match (EM) : 31.35%
-sub-Exact Match  : 36.35%
-METEOR Score     : 37.72%
+=== [A4] QWEN3-1.7B RAG AUTOMATIC METRICS ===
+[Qwen3_1_7B_PreFineTune]
+Exact Match (EM) : 34.50%
+sub-Exact Match  : 36.90%
+METEOR Score     : 38.56%
+
+[Qwen3_1_7B_Finetuned]
+Exact Match (EM) : 49.30%
+sub-Exact Match  : 55.80%
+METEOR Score     : 53.86%
 =========================================
 
 
-=== [A4] SMOLLM2 FINE-TUNED RAG BERTSCORE METRICS ===
-[SmolLM2_Finetuned]
-BERTScore F1        : 91.92%
-BERTScore Precision : 92.30%
-BERTScore Recall    : 91.63%
+=== [A4] QWEN3-1.7B RAG BERTSCORE METRICS ===
+[Qwen3_1_7B_PreFineTune]
+BERTScore F1        : 92.16%
+BERTScore Precision : 92.84%
+BERTScore Recall    : 91.58%
+
+[Qwen3_1_7B_Finetuned]
+BERTScore F1        : 94.26%
+BERTScore Precision : 94.48%
+BERTScore Recall    : 94.11%
 ============================================
 

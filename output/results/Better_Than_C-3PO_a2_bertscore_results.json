@@ -41,5 +41,15 @@
         "BERTScore_F1": 91.92086834609509,
         "BERTScore_Precision": 92.30235561430455,
         "BERTScore_Recall": 91.6321327984333
+    },
+    "Qwen3_1_7B_PreFineTune": {
+        "BERTScore_F1": 92.16124132871629,
+        "BERTScore_Precision": 92.83575340211392,
+        "BERTScore_Recall": 91.5777896553278
+    },
+    "Qwen3_1_7B_Finetuned": {
+        "BERTScore_F1": 94.25853512585162,
+        "BERTScore_Precision": 94.4801079660654,
+        "BERTScore_Recall": 94.10782254636287
     }
 }

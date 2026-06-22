@@ -7,5 +7,7 @@
     "SmolLM2_Oracle": 150.02,
     "SmolLM2_FewShot": 280.0,
     "SmolLM2_Wikidata": 120.0,
-    "SmolLM2_Finetuned": 412.08
+    "SmolLM2_Finetuned": 412.08,
+    "Qwen3_1_7B_PreFineTune": 150.98,
+    "Qwen3_1_7B_Finetuned": 268.36
 }
