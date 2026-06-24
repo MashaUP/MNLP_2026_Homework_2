@@ -3,11 +3,12 @@ import importlib.util
 import os
 import random
 import re
+import threading
 
 import torch
 from datasets import load_from_disk
 from peft import PeftModel
-from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig, TextIteratorStreamer
 
 
 MODEL_NAME = "Qwen/Qwen3-1.7B"
@@ -51,6 +52,28 @@ Information:
 
 Question: {query}
 Answer:""".format(chunks=chunks, query=query, no_answer_target=NO_ANSWER_TARGET)
+
+
+def split_thinking_and_answer(text):
+    text = str(text).strip()
+    thinking = ""
+    answer = text
+
+    closed_think = re.search(r"<think>(.*?)</think>", text, flags=re.DOTALL | re.IGNORECASE)
+    if closed_think:
+        thinking = closed_think.group(1).strip()
+        answer = (text[:closed_think.start()] + text[closed_think.end():]).strip()
+    elif re.search(r"<think>", text, flags=re.IGNORECASE):
+        parts = re.split(r"<think>", text, maxsplit=1, flags=re.IGNORECASE)
+        thinking = parts[-1].strip()
+        answer = ""
+
+    answer = re.sub(r"</?think>", "", answer, flags=re.IGNORECASE).strip()
+    if answer.lower().startswith("assistant"):
+        answer = answer[len("assistant") :].strip()
+    if thinking.lower().startswith("assistant"):
+        thinking = thinking[len("assistant") :].strip()
+    return thinking, answer
 
 
 def get_ground_truth_string(row):
@@ -113,6 +136,7 @@ def generate_answer(
     top_k=20,
     min_p=0.0,
     enable_thinking=False,
+    return_parts=False,
 ):
     prompt = build_rag_prompt(query, chunks)
     chat_prompt = apply_chat_template(
@@ -138,11 +162,90 @@ def generate_answer(
     with torch.inference_mode():
         outputs = model.generate(**inputs, **generation_kwargs)
     generated_tokens = outputs[0][len(inputs.input_ids[0]) :]
-    answer = tokenizer.decode(generated_tokens, skip_special_tokens=True).strip()
-    answer = re.sub(r"<think>.*?</think>", "", answer, flags=re.DOTALL).strip()
-    if answer.lower().startswith("assistant"):
-        answer = answer[len("assistant") :].strip()
+    raw_answer = tokenizer.decode(generated_tokens, skip_special_tokens=True).strip()
+    thinking, answer = split_thinking_and_answer(raw_answer)
+    if return_parts:
+        return {
+            "answer": answer,
+            "thinking": thinking,
+            "raw_answer": raw_answer,
+            "prompt": prompt,
+        }
     return answer, prompt
+
+
+def stream_generate_answer(
+    model,
+    tokenizer,
+    query,
+    chunks,
+    max_new_tokens,
+    do_sample=False,
+    temperature=0.7,
+    top_p=0.8,
+    top_k=20,
+    min_p=0.0,
+    enable_thinking=False,
+):
+    prompt = build_rag_prompt(query, chunks)
+    chat_prompt = apply_chat_template(
+        tokenizer,
+        [{"role": "user", "content": prompt}],
+        add_generation_prompt=True,
+        enable_thinking=enable_thinking,
+    )
+    inputs = tokenizer([chat_prompt], return_tensors="pt", padding=True).to(model.device)
+    streamer = TextIteratorStreamer(
+        tokenizer,
+        skip_prompt=True,
+        skip_special_tokens=True,
+    )
+    generation_kwargs = {
+        **inputs,
+        "streamer": streamer,
+        "max_new_tokens": max_new_tokens,
+        "do_sample": do_sample,
+    }
+    if do_sample:
+        generation_kwargs.update(
+            {
+                "temperature": temperature,
+                "top_p": top_p,
+                "top_k": top_k,
+                "min_p": min_p,
+            }
+        )
+
+    errors = []
+
+    def run_generation():
+        try:
+            with torch.inference_mode():
+                model.generate(**generation_kwargs)
+        except Exception as exc:
+            errors.append(exc)
+
+    thread = threading.Thread(target=run_generation, daemon=True)
+    thread.start()
+
+    pieces = []
+    for piece in streamer:
+        pieces.append(piece)
+        yield {"type": "token", "text": piece}
+
+    thread.join()
+    if errors:
+        raise errors[0]
+
+    raw_answer = "".join(pieces).strip()
+    thinking, answer = split_thinking_and_answer(raw_answer)
+    yield {
+        "type": "final",
+        "answer": answer,
+        "thinking": thinking,
+        "raw_answer": raw_answer,
+        "prompt": prompt,
+    }
 
 
 def find_row(dataset, query_id):

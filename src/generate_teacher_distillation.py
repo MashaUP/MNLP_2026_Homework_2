@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Generate teacher answers for distillation with a large local model.
+"""Generate teacher labels through a llama.cpp OpenAI-compatible server.
 
-The output is JSONL and is intentionally not consumed by the trainer yet. This
-lets us inspect/filter DeepSeek teacher labels before mixing them with the
-official short answers.
+This is the final teacher-generation path used for the project:
+dataset + retriever rankings -> teacher prompts -> llama.cpp HTTP server ->
+JSONL labels with reasoning, answers, validity flags, and resume support.
 """
 
 import argparse
@@ -11,27 +11,18 @@ import json
 import os
 import random
 import re
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from datasets import load_from_disk
 from tqdm import tqdm
-import torch
-from transformers import AutoTokenizer
 
 
 GROUP_NAME = "Better_Than_C-3PO"
-DEFAULT_TEACHER_MODEL = "cyankiwi/Qwen3.5-397B-A17B-AWQ-4bit"
 NO_ANSWER_TARGET = "Not present in the provided documents."
-
-
-def patch_tokenizer_compatibility():
-    """Patch newer HF tokenizers for older vLLM tokenizer helpers."""
-    from transformers import PreTrainedTokenizerBase
-
-    if not hasattr(PreTrainedTokenizerBase, "all_special_tokens_extended"):
-        PreTrainedTokenizerBase.all_special_tokens_extended = property(
-            lambda self: self.all_special_tokens
-        )
 
 
 def read_rankings(path):
@@ -70,6 +61,35 @@ def normalize_answer(text):
     return " ".join(text.split())
 
 
+def split_concatenated_answer_text(text):
+    text = str(text)
+    text = re.sub(r"([a-z])([A-Z])", r"\1 \2", text)
+    text = re.sub(r"([A-Za-z])(\d)", r"\1 \2", text)
+    text = re.sub(r"(\d)([A-Za-z])", r"\1 \2", text)
+    return text
+
+
+def content_tokens(text):
+    stopwords = {
+        "a", "an", "the", "and", "or", "of", "in", "on", "at", "to", "for",
+        "by", "with", "from", "as", "is", "are", "was", "were", "be", "been",
+        "being", "this", "that", "these", "those", "it", "its", "into",
+    }
+    norm = normalize_answer(split_concatenated_answer_text(text))
+    return [tok for tok in norm.split() if tok not in stopwords]
+
+
+def compact_answer_text(text):
+    return "".join(ch for ch in normalize_answer(text) if ch.isalnum())
+
+
+def is_compact_subsequence(needle, haystack):
+    if not needle:
+        return False
+    haystack_iter = iter(haystack)
+    return all(ch in haystack_iter for ch in needle)
+
+
 def edge_reorder(items):
     items = list(items)
     if len(items) < 3:
@@ -100,7 +120,7 @@ def chunks_from_retriever_indices(candidates, ranked_indices, gold_chunk, gold_i
 def build_teacher_prompt(query, chunks, answer_is_present=True):
     chunks = list(chunks) + [""] * (3 - len(chunks))
     presence_rule = (
-        "- The answer is present in the information. Reasoning must show a short grounded path from the relevant document evidence to the answer. Answer must be conversational, contain the exact answer, and add one useful detail."
+        "- The answer is present in the information. Reasoning must show how to get from the retrieved documents to the answer. Answer must be conversational, contain the exact answer, and add one useful detail."
         if answer_is_present
         else f"- The answer is not present in the information. Reasoning must state that the retrieved documents do not support an answer. Answer must be exactly: {NO_ANSWER_TARGET}"
     )
@@ -108,10 +128,13 @@ def build_teacher_prompt(query, chunks, answer_is_present=True):
 
 Rules:
 - Return exactly two lines, and no other text:
-Reasoning: <2 or 3 short grounded steps that connect the documents to the answer>
+Reasoning: <briefly summarize document 1, document 2, and document 3; then identify which document evidence answers the question and derive the final answer>
 Answer: <one conversational sentence containing the exact answer>
 - For present answers, Answer must be 10 to 28 words.
-- Reasoning must be concise and based only on the provided documents.
+- Answer must focus only on the requested answer and one directly supporting detail; do not add unrelated extra facts.
+- Answer must not start with "The answer is".
+- Reasoning must be concise, grounded, and based only on the provided documents.
+- Reasoning must not be just the final answer repeated.
 - Do not restate the question.
 - Do not repeat the answer or the same fact.
 - Include only information supported by the provided documents.
@@ -151,7 +174,6 @@ def clean_text_field(text):
     text = re.split(r"\n\s*\n", text, maxsplit=1)[0].strip()
     text = re.sub(r"\s*\n\s*", " ", text).strip()
     text = re.sub(r"^(evidence|final answer|answer)\s*:\s*", "", text, flags=re.IGNORECASE).strip()
-    text = text.strip()
     if len(text) >= 2 and text[0] == text[-1] and text[0] in {'"', "'"}:
         text = text[1:-1].strip()
     return text
@@ -163,17 +185,6 @@ def extract_teacher_field(text, label):
     if not match:
         return ""
     return clean_text_field(match.group(1))
-
-
-def parse_teacher_output(text):
-    text = strip_teacher_markup(text)
-    reasoning = extract_teacher_field(text, "Reasoning") or extract_teacher_field(text, "Evidence")
-    answer = extract_teacher_field(text, "Answer")
-    if not answer:
-        answer = clean_teacher_answer(text)
-    if not reasoning:
-        reasoning = ""
-    return reasoning, answer
 
 
 def clean_teacher_answer(text):
@@ -188,6 +199,15 @@ def clean_teacher_answer(text):
     if sentence_match:
         text = sentence_match.group(1).strip()
     return clean_text_field(text)
+
+
+def parse_teacher_output(text):
+    text = strip_teacher_markup(text)
+    reasoning = extract_teacher_field(text, "Reasoning") or extract_teacher_field(text, "Evidence")
+    answer = extract_teacher_field(text, "Answer")
+    if not answer:
+        answer = clean_teacher_answer(text)
+    return reasoning or "", answer
 
 
 def has_repeated_ngram(text, n=5):
@@ -221,10 +241,30 @@ def teacher_invalid_reason(raw_answer, clean_answer):
 
 def teacher_answer_contains_gold(teacher_answer, gold_answer):
     teacher_norm = normalize_answer(teacher_answer)
-    gold_norm = normalize_answer(gold_answer)
+    gold_norm = normalize_answer(split_concatenated_answer_text(gold_answer))
     if not gold_norm:
         return False
-    return teacher_norm == gold_norm or gold_norm in teacher_norm
+    if teacher_norm == gold_norm or gold_norm in teacher_norm:
+        return True
+
+    teacher_compact = compact_answer_text(teacher_answer)
+    gold_compact = compact_answer_text(gold_answer)
+    split_gold_compact = compact_answer_text(split_concatenated_answer_text(gold_answer))
+    if gold_compact and gold_compact in teacher_compact:
+        return True
+    if split_gold_compact and split_gold_compact in teacher_compact:
+        return True
+    if gold_compact and is_compact_subsequence(gold_compact, teacher_compact):
+        return True
+
+    gold_tokens = content_tokens(gold_answer)
+    if not gold_tokens:
+        return False
+    teacher_tokens = set(content_tokens(teacher_answer))
+    matched = sum(1 for token in gold_tokens if token in teacher_tokens)
+    if len(gold_tokens) <= 2:
+        return matched == len(gold_tokens)
+    return matched / len(gold_tokens) >= 0.75
 
 
 def build_examples(rows, rankings, split_name, include_no_answer_prob, seed, limit, num_shards, shard_index):
@@ -294,269 +334,241 @@ def build_examples(rows, rankings, split_name, include_no_answer_prob, seed, lim
     return examples
 
 
-def format_prompts(tokenizer, examples):
-    prompts = []
-    for example in examples:
-        messages = [{"role": "user", "content": example["prompt"]}]
+def post_json(url, payload, timeout):
+    data = json.dumps(payload).encode("utf-8")
+    request = urllib.request.Request(
+        url,
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def wait_for_server(base_url, timeout_s):
+    deadline = time.time() + timeout_s
+    health_urls = [f"{base_url}/health", f"{base_url}/v1/models"]
+    last_error = None
+    while time.time() < deadline:
+        for url in health_urls:
+            try:
+                with urllib.request.urlopen(url, timeout=5) as response:
+                    if 200 <= response.status < 500:
+                        print(f"[*] OpenAI-compatible server is reachable at {url}", flush=True)
+                        return
+            except Exception as exc:
+                last_error = exc
+        time.sleep(5)
+    raise SystemExit(f"[!] OpenAI-compatible server did not become ready within {timeout_s}s: {last_error}")
+
+
+def compact_response_debug(response, max_chars=4000):
+    text = json.dumps(response, ensure_ascii=False)
+    if len(text) <= max_chars:
+        return text
+    return text[:max_chars] + "...[truncated]"
+
+
+def extract_text_from_response(response):
+    choices = response.get("choices") or []
+    if not choices:
+        return ""
+    choice = choices[0]
+    message = choice.get("message") or {}
+    content = message.get("content")
+    if isinstance(content, list):
+        parts = []
+        for part in content:
+            if isinstance(part, dict):
+                parts.append(part.get("text") or part.get("content") or "")
+            else:
+                parts.append(str(part))
+        content = "".join(parts)
+    return (
+        content
+        or message.get("reasoning_content")
+        or message.get("reasoning")
+        or choice.get("text")
+        or choice.get("content")
+        or ""
+    )
+
+
+def build_retry_prompt(example, reason, attempt):
+    gold_hint = ""
+    if example["kind"] != "negative_only":
+        gold_hint = f"\n- The Answer line must contain this exact answer string: {example['gold_answer']}"
+    return (
+        f"{example['prompt']}\n\n"
+        f"Your previous output was rejected ({reason}). Regenerate it from scratch.\n"
+        "Requirements:\n"
+        "- Return exactly two lines: Reasoning: ... and Answer: ...\n"
+        "- Reasoning must contain 2 or 3 grounded steps: evidence, connection to the question, conclusion.\n"
+        "- Answer must be a natural sentence and must not contain the words Reasoning:, Evidence:, or Answer:.\n"
+        "- Answer must not start with \"The answer is\".\n"
+        "- Do not output <think> tags."
+        f"{gold_hint}\n"
+        f"Retry attempt: {attempt}\n"
+        "Output:"
+    )
+
+
+def answer_looks_complete(answer):
+    answer = str(answer).strip()
+    if not answer:
+        return False
+    if re.search(r"(?i)^(?:the\s+)?answer\s+is\b", answer):
+        return False
+    if re.search(r"(?i)\b(?:reasoning|evidence|answer)\s*:", answer):
+        return False
+    return bool(re.search(r'[.!?]"?$', answer))
+
+
+def validate_output(args, example, raw_answer, error):
+    teacher_reasoning, clean_answer = parse_teacher_output(raw_answer)
+    invalid_reason = teacher_invalid_reason(raw_answer, clean_answer)
+    if not invalid_reason and args.require_reasoning and not teacher_reasoning.strip():
+        invalid_reason = "missing_reasoning"
+    if not invalid_reason and args.require_complete_answer and not answer_looks_complete(clean_answer):
+        invalid_reason = "incomplete_teacher_answer"
+    if error and not invalid_reason:
+        invalid_reason = "request_error"
+    contains_gold = (
+        clean_answer == NO_ANSWER_TARGET
+        if example["kind"] == "negative_only"
+        else teacher_answer_contains_gold(clean_answer, example["gold_answer"])
+    )
+    if not invalid_reason and args.require_gold_in_answer and not contains_gold:
+        invalid_reason = "teacher_missing_gold"
+    return teacher_reasoning, clean_answer, invalid_reason, contains_gold
+
+
+def existing_record_is_acceptable(args, record):
+    if not bool(record.get("teacher_valid")):
+        return False
+    if str(record.get("teacher_invalid_reason", "")).strip():
+        return False
+    if args.require_reasoning and not str(record.get("teacher_reasoning", "")).strip():
+        return False
+    teacher_answer = str(record.get("teacher_answer", "")).strip()
+    if args.require_complete_answer and not answer_looks_complete(teacher_answer):
+        return False
+    if args.require_gold_in_answer:
+        kind = str(record.get("kind", ""))
+        if kind == "negative_only":
+            contains_gold = teacher_answer == NO_ANSWER_TARGET
+        else:
+            contains_gold = teacher_answer_contains_gold(teacher_answer, str(record.get("gold_answer", "")))
+        if not contains_gold:
+            return False
+    return True
+
+
+def generate_one(args, example, prompt=None):
+    prompt = prompt or example["prompt"]
+    if args.endpoint == "completions":
+        payload = {
+            "model": args.model,
+            "prompt": prompt,
+            "temperature": args.temperature,
+            "top_p": args.top_p,
+            "max_tokens": args.max_new_tokens,
+            "stream": False,
+        }
+        url = f"{args.server_url.rstrip('/')}/v1/completions"
+    else:
+        payload = {
+            "model": args.model,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": args.temperature,
+            "top_p": args.top_p,
+            "max_tokens": args.max_new_tokens,
+            "stream": False,
+        }
+        url = f"{args.server_url.rstrip('/')}/v1/chat/completions"
+
+    if args.stop:
+        payload["stop"] = args.stop
+
+    response = post_json(url, payload, timeout=args.request_timeout)
+    raw_answer = extract_text_from_response(response)
+    response_debug = compact_response_debug(response) if not raw_answer.strip() else ""
+    return raw_answer, response_debug
+
+
+def generate_with_retries(args, example):
+    best = None
+    prompt = example["prompt"]
+    attempts_used = 0
+    for attempt in range(1, args.max_attempts + 1):
+        attempts_used = attempt
         try:
-            prompts.append(
-                tokenizer.apply_chat_template(
-                    messages,
-                    tokenize=False,
-                    add_generation_prompt=True,
-                )
-            )
-        except ValueError:
-            prompts.append(example["prompt"])
-    return prompts
+            raw_answer, response_debug = generate_one(args, example, prompt=prompt)
+            error = ""
+        except (urllib.error.URLError, TimeoutError, KeyError, IndexError) as exc:
+            raw_answer = ""
+            response_debug = ""
+            error = str(exc)
 
-
-def generate_with_transformers_bnb(args, prompts):
-    from transformers import AutoModelForCausalLM, BitsAndBytesConfig
-
-    if not torch.cuda.is_available():
-        raise SystemExit("[!] CUDA is required for 4-bit teacher generation.")
-
-    quantization_config = BitsAndBytesConfig(
-        load_in_4bit=True,
-        bnb_4bit_quant_type="nf4",
-        bnb_4bit_compute_dtype=torch.bfloat16,
-        bnb_4bit_use_double_quant=True,
-    )
-    tokenizer = AutoTokenizer.from_pretrained(
-        args.teacher_model,
-        padding_side="left",
-        trust_remote_code=args.trust_remote_code,
-    )
-    if tokenizer.pad_token is None:
-        tokenizer.pad_token = tokenizer.eos_token
-
-    model = AutoModelForCausalLM.from_pretrained(
-        args.teacher_model,
-        quantization_config=quantization_config,
-        device_map={"": 0},
-        torch_dtype=torch.bfloat16,
-        attn_implementation=args.attn_implementation,
-        trust_remote_code=args.trust_remote_code,
-    )
-    model.eval()
-
-    generator_kwargs = {
-        "max_new_tokens": args.max_new_tokens,
-        "do_sample": args.temperature > 0,
-        "pad_token_id": tokenizer.pad_token_id,
-        "eos_token_id": tokenizer.eos_token_id,
-    }
-    if args.temperature > 0:
-        generator_kwargs.update({"temperature": args.temperature, "top_p": args.top_p})
-
-    for start in tqdm(range(0, len(prompts), args.batch_size), desc="Generating teacher labels"):
-        batch_prompts = prompts[start:start + args.batch_size]
-        inputs = tokenizer(
-            batch_prompts,
-            return_tensors="pt",
-            padding=True,
-            truncation=True,
-            max_length=args.max_model_len,
-        ).to(model.device)
-
-        with torch.inference_mode():
-            outputs = model.generate(**inputs, **generator_kwargs)
-
-        batch_answers = []
-        prompt_len = inputs["input_ids"].shape[1]
-        for row_idx, output_ids in enumerate(outputs):
-            generated_ids = output_ids[prompt_len:]
-            batch_answers.append(tokenizer.decode(generated_ids, skip_special_tokens=True))
-        yield batch_answers
-
-
-def generate_with_transformers_accelerate(args, prompts):
-    from transformers import AutoModelForCausalLM
-
-    if not torch.cuda.is_available():
-        raise SystemExit("[!] CUDA is required for Transformers+Accelerate teacher generation.")
-
-    try:
-        from transformers import modeling_rope_utils
-
-        if "default" not in modeling_rope_utils.ROPE_INIT_FUNCTIONS:
-            default_rope_fn = getattr(
-                modeling_rope_utils,
-                "_compute_default_rope_parameters",
-                None,
-            )
-            if default_rope_fn is None:
-                def default_rope_fn(config=None, device=None, seq_len=None, **rope_kwargs):
-                    if config is None:
-                        base = rope_kwargs["base"]
-                        dim = rope_kwargs["dim"]
-                    else:
-                        base = getattr(config, "rope_theta", 10000.0)
-                        partial_rotary_factor = getattr(config, "partial_rotary_factor", 1.0)
-                        head_dim = getattr(
-                            config,
-                            "head_dim",
-                            config.hidden_size // config.num_attention_heads,
-                        )
-                        dim = int(head_dim * partial_rotary_factor)
-                    inv_freq = 1.0 / (
-                        base
-                        ** (
-                            torch.arange(0, dim, 2, dtype=torch.int64, device=device).float()
-                            / dim
-                        )
-                    )
-                    return inv_freq, 1.0
-
-            modeling_rope_utils.ROPE_INIT_FUNCTIONS["default"] = default_rope_fn
-
-        if not hasattr(torch.nn.Module, "compute_default_rope_parameters"):
-            def compute_default_rope_parameters(self, config=None, device=None, seq_len=None, **rope_kwargs):
-                rope_config = config or getattr(self, "config", None)
-                return modeling_rope_utils.ROPE_INIT_FUNCTIONS["default"](
-                    rope_config,
-                    device=device,
-                    seq_len=seq_len,
-                    **rope_kwargs,
-                )
-
-            torch.nn.Module.compute_default_rope_parameters = compute_default_rope_parameters
-    except Exception as exc:
-        print(f"[!] Could not patch Transformers RoPE compatibility: {exc}", flush=True)
-
-    dtype_map = {
-        "bfloat16": torch.bfloat16,
-        "float16": torch.float16,
-        "auto": "auto",
-    }
-    tokenizer_kwargs = {
-        "padding_side": "left",
-        "trust_remote_code": args.trust_remote_code,
-        "local_files_only": True,
-    }
-    try:
-        tokenizer = AutoTokenizer.from_pretrained(
-            args.teacher_model,
-            fix_mistral_regex=True,
-            **tokenizer_kwargs,
+        teacher_reasoning, clean_answer, invalid_reason, contains_gold = validate_output(
+            args, example, raw_answer, error
         )
-    except TypeError:
-        tokenizer = AutoTokenizer.from_pretrained(args.teacher_model, **tokenizer_kwargs)
-    if tokenizer.pad_token is None:
-        tokenizer.pad_token = tokenizer.eos_token
+        current = {
+            "raw_answer": raw_answer,
+            "response_debug": response_debug,
+            "error": error,
+            "teacher_reasoning": teacher_reasoning,
+            "clean_answer": clean_answer,
+            "invalid_reason": invalid_reason,
+            "contains_gold": contains_gold,
+            "attempts": attempt,
+        }
+        if best is None or (best["invalid_reason"] and not invalid_reason):
+            best = current
+        if not invalid_reason:
+            return current
+        prompt = build_retry_prompt(example, invalid_reason, attempt + 1)
 
-    model_kwargs = {
-        "device_map": args.device_map,
-        "torch_dtype": dtype_map[args.dtype],
-        "trust_remote_code": args.trust_remote_code,
-        "local_files_only": True,
-        "low_cpu_mem_usage": True,
-    }
-    if torch.cuda.device_count() > 0:
-        max_memory = {}
-        for device_idx in range(torch.cuda.device_count()):
-            _, total_bytes = torch.cuda.mem_get_info(device_idx)
-            usable_gib = max(1, int((total_bytes / 1024**3) * args.gpu_memory_utilization))
-            if args.device_map == "balanced_low_0" and device_idx == 0:
-                usable_gib = max(1, min(usable_gib, args.gpu0_memory_gib))
-            max_memory[device_idx] = f"{usable_gib}GiB"
-        max_memory["cpu"] = args.cpu_memory
-        model_kwargs["max_memory"] = max_memory
-        print(f"[*] Transformers max_memory={max_memory}", flush=True)
-    if args.attn_implementation:
-        model_kwargs["attn_implementation"] = args.attn_implementation
-
-    model = AutoModelForCausalLM.from_pretrained(args.teacher_model, **model_kwargs)
-    model.eval()
-
-    generator_kwargs = {
-        "max_new_tokens": args.max_new_tokens,
-        "do_sample": args.temperature > 0,
-        "pad_token_id": tokenizer.pad_token_id,
-        "eos_token_id": tokenizer.eos_token_id,
-    }
-    if args.temperature > 0:
-        generator_kwargs.update({"temperature": args.temperature, "top_p": args.top_p})
-
-    for start in tqdm(range(0, len(prompts), args.batch_size), desc="Generating teacher labels"):
-        batch_prompts = prompts[start:start + args.batch_size]
-        inputs = tokenizer(
-            batch_prompts,
-            return_tensors="pt",
-            padding=True,
-            truncation=True,
-            max_length=args.max_model_len,
-        )
-        first_device = next(model.parameters()).device
-        inputs = {key: value.to(first_device) for key, value in inputs.items()}
-
-        with torch.inference_mode():
-            outputs = model.generate(**inputs, **generator_kwargs)
-
-        prompt_len = inputs["input_ids"].shape[1]
-        yield [
-            tokenizer.decode(output_ids[prompt_len:], skip_special_tokens=True)
-            for output_ids in outputs
-        ]
-
-
-def generate_with_vllm(args, prompts):
-    patch_tokenizer_compatibility()
-    from vllm import LLM, SamplingParams
-
-    sampling_params = SamplingParams(
-        temperature=args.temperature,
-        top_p=args.top_p,
-        max_tokens=args.max_new_tokens,
-        seed=args.seed,
-    )
-    llm = LLM(
-        model=args.teacher_model,
-        dtype=args.dtype,
-        quantization=None if args.quantization == "auto" else args.quantization,
-        tensor_parallel_size=args.tensor_parallel_size,
-        max_model_len=args.max_model_len,
-        gpu_memory_utilization=args.gpu_memory_utilization,
-        trust_remote_code=args.trust_remote_code,
-    )
-
-    for start in tqdm(range(0, len(prompts), args.batch_size), desc="Generating teacher labels"):
-        batch_prompts = prompts[start:start + args.batch_size]
-        outputs = llm.generate(batch_prompts, sampling_params=sampling_params, use_tqdm=False)
-        yield [output.outputs[0].text if output.outputs else "" for output in outputs]
+    if best is not None:
+        best["attempts"] = attempts_used
+    return best
 
 
 def main():
     root_dir = Path(__file__).resolve().parents[1]
 
-    parser = argparse.ArgumentParser(description="Generate DeepSeek teacher JSONL labels for distillation.")
+    parser = argparse.ArgumentParser(description="Generate teacher JSONL labels via llama.cpp server.")
     parser.add_argument("--dataset", default=str(root_dir / "data" / "hw2_dataset"))
     parser.add_argument("--split", default="train", choices=["train", "dev"])
     parser.add_argument("--rankings", default=str(root_dir / "output" / "json" / f"{GROUP_NAME}-train-all-MiniLM-L6-v2-mnrl.jsonl"))
-    parser.add_argument("--teacher-model", default=DEFAULT_TEACHER_MODEL)
-    parser.add_argument("--output", default=str(root_dir / "output" / "json" / f"{GROUP_NAME}-train-qwen3.5-397b-a17b-awq-teacher-final.jsonl"))
-    parser.add_argument("--backend", default="vllm", choices=["transformers-bnb-4bit", "transformers-accelerate", "vllm"])
-    parser.add_argument("--tensor-parallel-size", type=int, default=1)
-    parser.add_argument("--device-map", default="auto")
-    parser.add_argument("--gpu0-memory-gib", type=int, default=24)
-    parser.add_argument("--cpu-memory", default="192GiB")
-    parser.add_argument("--dtype", default="float16", choices=["bfloat16", "float16", "auto"])
-    parser.add_argument("--quantization", default="auto", choices=["auto", "awq", "awq_marlin", "gptq", "compressed-tensors"])
-    parser.add_argument("--max-model-len", type=int, default=4096)
-    parser.add_argument("--gpu-memory-utilization", type=float, default=0.90)
-    parser.add_argument("--batch-size", type=int, default=64)
-    parser.add_argument("--max-new-tokens", type=int, default=512)
+    parser.add_argument("--model", required=True, help="Model name exposed by llama.cpp server.")
+    parser.add_argument("--teacher-backend", default="llamacpp")
+    parser.add_argument("--server-url", default="http://127.0.0.1:30000")
+    parser.add_argument("--endpoint", default="completions", choices=["chat", "completions"])
+    parser.add_argument("--output", required=True)
+    parser.add_argument("--max-new-tokens", type=int, default=192)
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--top-p", type=float, default=1.0)
-    parser.add_argument("--attn-implementation", default="sdpa", choices=["sdpa", "eager", "flash_attention_2"])
+    parser.add_argument("--stop", action="append", default=None)
+    parser.add_argument("--concurrency", type=int, default=1)
+    parser.add_argument("--request-timeout", type=int, default=300)
+    parser.add_argument("--server-timeout", type=int, default=1800)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--num-shards", type=int, default=1)
     parser.add_argument("--shard-index", type=int, default=0)
     parser.add_argument("--include-no-answer-prob", type=float, default=0.0)
-    parser.add_argument("--trust-remote-code", action="store_true")
+    parser.add_argument("--progress-interval", type=int, default=10)
+    parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--resume-keep-valid-only", action="store_true")
+    parser.add_argument("--require-reasoning", action="store_true")
+    parser.add_argument("--require-complete-answer", action="store_true")
+    parser.add_argument("--require-gold-in-answer", action="store_true")
+    parser.add_argument("--max-attempts", type=int, default=1)
     args = parser.parse_args()
+
+    wait_for_server(args.server_url, args.server_timeout)
 
     dataset = load_from_disk(args.dataset)
     rows = list(dataset[args.split])
@@ -573,58 +585,121 @@ def main():
     )
     print(
         f"[*] Built {len(examples)} teacher prompts from {args.split} "
-        f"(shard {args.shard_index + 1}/{args.num_shards})."
+        f"(shard {args.shard_index + 1}/{args.num_shards}).",
+        flush=True,
     )
-
-    patch_tokenizer_compatibility()
-    tokenizer_for_template = AutoTokenizer.from_pretrained(
-        args.teacher_model,
-        trust_remote_code=args.trust_remote_code,
-    )
-    prompts = format_prompts(tokenizer_for_template, examples)
     print(
-        f"[*] Teacher runtime: backend={args.backend}, batch_size={args.batch_size}, "
-        f"max_model_len={args.max_model_len}, max_new_tokens={args.max_new_tokens}."
+        f"[*] Teacher runtime: backend={args.teacher_backend}, endpoint={args.endpoint}, "
+        f"concurrency={args.concurrency}, max_new_tokens={args.max_new_tokens}.",
+        flush=True,
     )
 
     output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    if args.backend == "transformers-bnb-4bit":
-        answer_batches = generate_with_transformers_bnb(args, prompts)
-    elif args.backend == "transformers-accelerate":
-        answer_batches = generate_with_transformers_accelerate(args, prompts)
-    else:
-        answer_batches = generate_with_vllm(args, prompts)
+
+    existing_keys = set()
+    if args.resume and output_path.exists():
+        kept_records = []
+        discarded_records = 0
+        with open(output_path, encoding="utf-8") as f:
+            for line in f:
+                if not line.strip():
+                    continue
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError:
+                    discarded_records += 1
+                    continue
+                if args.resume_keep_valid_only and not existing_record_is_acceptable(args, record):
+                    discarded_records += 1
+                    continue
+                kept_records.append(record)
+                existing_keys.add((str(record.get("query_id")), str(record.get("kind"))))
+        if args.resume_keep_valid_only:
+            with open(output_path, "w", encoding="utf-8", buffering=1) as f:
+                for record in kept_records:
+                    f.write(json.dumps(record, ensure_ascii=False) + "\n")
+            print(
+                f"[*] Resume valid-only: kept {len(kept_records)} existing rows and "
+                f"discarded {discarded_records} invalid/incomplete rows for retry.",
+                flush=True,
+            )
+        if existing_keys:
+            before = len(examples)
+            examples = [
+                example
+                for example in examples
+                if (str(example["query_id"]), str(example["kind"])) not in existing_keys
+            ]
+            print(
+                f"[*] Resume enabled: skipped {before - len(examples)} existing rows; "
+                f"{len(examples)} rows remaining for shard {args.shard_index + 1}/{args.num_shards}.",
+                flush=True,
+            )
 
     written = 0
-    with open(output_path, "w", encoding="utf-8") as f:
-        for start, batch_answers in zip(range(0, len(prompts), args.batch_size), answer_batches):
-            batch_examples = examples[start:start + args.batch_size]
+    started_at = time.time()
+    is_tty = os.isatty(2)
+    open_mode = "a" if args.resume else "w"
 
-            for example, raw_answer in zip(batch_examples, batch_answers):
-                clean_answer = clean_teacher_answer(raw_answer)
-                invalid_reason = teacher_invalid_reason(raw_answer, clean_answer)
-                contains_gold = (
-                    clean_answer == NO_ANSWER_TARGET
-                    if example["kind"] == "negative_only"
-                    else teacher_answer_contains_gold(clean_answer, example["gold_answer"])
-                )
+    with open(output_path, open_mode, encoding="utf-8", buffering=1) as f:
+        with ThreadPoolExecutor(max_workers=args.concurrency) as executor:
+            future_to_example = {
+                executor.submit(generate_with_retries, args, example): example
+                for example in examples
+            }
+            progress = tqdm(
+                as_completed(future_to_example),
+                total=len(future_to_example),
+                desc=f"Shard {args.shard_index + 1}/{args.num_shards}",
+                unit="row",
+                dynamic_ncols=True,
+                mininterval=1.0,
+                file=None,
+            )
+            for future in progress:
+                example = future_to_example[future]
+                result = future.result()
+                invalid_reason = result["invalid_reason"]
                 record = {
                     **example,
-                    "teacher_model": args.teacher_model,
+                    "teacher_model": args.model,
+                    "teacher_backend": args.teacher_backend,
                     "teacher_shard_index": args.shard_index,
                     "teacher_num_shards": args.num_shards,
-                    "teacher_answer_raw": raw_answer,
-                    "teacher_answer": clean_answer,
+                    "teacher_answer_raw": result["raw_answer"],
+                    "teacher_reasoning": result["teacher_reasoning"],
+                    "teacher_evidence": result["teacher_reasoning"],
+                    "teacher_answer": result["clean_answer"],
                     "teacher_valid": not invalid_reason,
                     "teacher_invalid_reason": invalid_reason,
-                    "teacher_contains_gold": contains_gold,
+                    "teacher_request_error": result["error"],
+                    "teacher_response_debug": result["response_debug"],
+                    "teacher_contains_gold": result["contains_gold"],
+                    "teacher_generation_attempts": result["attempts"],
                 }
                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
+                f.flush()
                 written += 1
+                progress.set_postfix(valid=not invalid_reason, invalid=invalid_reason or "-")
+                if not is_tty and args.progress_interval > 0 and (
+                    written == 1 or written == len(future_to_example) or written % args.progress_interval == 0
+                ):
+                    elapsed = max(time.time() - started_at, 1e-6)
+                    rate = written / elapsed
+                    remaining = (len(future_to_example) - written) / rate if rate > 0 else 0.0
+                    print(
+                        "[PROGRESS] "
+                        f"shard={args.shard_index + 1}/{args.num_shards} "
+                        f"rows={written}/{len(future_to_example)} "
+                        f"rate={rate:.2f} rows/s "
+                        f"eta={remaining / 60:.1f} min "
+                        f"last_valid={not invalid_reason} "
+                        f"last_invalid_reason={invalid_reason or '-'}",
+                        flush=True,
+                    )
 
-    print(f"[*] Saved {written} teacher labels to: {output_path}")
-    print("[*] Next step: inspect/filter this JSONL before mixing it into SFT.")
+    print(f"[*] Saved {written} teacher labels to: {output_path}", flush=True)
 
 
 if __name__ == "__main__":

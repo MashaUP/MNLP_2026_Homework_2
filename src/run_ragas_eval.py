@@ -132,7 +132,7 @@ def metric_from_ragas(name):
     )
 
 
-def build_local_ragas_llm(model_name, device):
+def build_local_ragas_llm(model_name, device, batch_size):
     from langchain_huggingface import HuggingFacePipeline
     from ragas.llms import LangchainLLMWrapper
     from transformers import AutoModelForCausalLM, AutoTokenizer, pipeline
@@ -161,7 +161,7 @@ def build_local_ragas_llm(model_name, device):
         do_sample=False,
         return_full_text=False,
     )
-    return LangchainLLMWrapper(HuggingFacePipeline(pipeline=text_generation))
+    return LangchainLLMWrapper(HuggingFacePipeline(pipeline=text_generation, batch_size=batch_size))
 
 
 def build_local_ragas_embeddings(model_name, device):
@@ -222,8 +222,11 @@ def main():
     parser.add_argument("--output-dir", default=str(root_dir / "output" / "results" / "ragas"))
     parser.add_argument(
         "--metrics",
-        default="faithfulness,factual_correctness,semantic_similarity,context_precision,context_recall,noise_sensitivity",
-        help="Comma-separated Ragas metric names.",
+        default="faithfulness,response_relevancy,context_precision,context_recall",
+        help=(
+            "Comma-separated Ragas metric names. Default matches the homework "
+            "RAG tuple metrics: faithfulness, answer relevance, context precision, context recall."
+        ),
     )
     parser.add_argument("--judge-model", default=None, help="Local HF model for LLM-based Ragas metrics.")
     parser.add_argument("--embedding-model", default=None, help="Local HF embedding model for embedding metrics.")
@@ -267,7 +270,11 @@ def main():
     metrics = [metric_from_ragas(name) for name in metric_names]
     print(f"[*] Ragas metrics: {', '.join(metric_names)}")
 
-    ragas_llm = build_local_ragas_llm(args.judge_model, args.device) if args.judge_model else None
+    ragas_llm = (
+        build_local_ragas_llm(args.judge_model, args.device, args.batch_size)
+        if args.judge_model
+        else None
+    )
     ragas_embeddings = (
         build_local_ragas_embeddings(args.embedding_model, args.device)
         if args.embedding_model

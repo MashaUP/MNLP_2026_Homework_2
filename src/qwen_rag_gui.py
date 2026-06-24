@@ -7,7 +7,7 @@ from tkinter import messagebox, ttk
 
 from nltk.tokenize import sent_tokenize
 
-from quick_check_qwen_adapter import generate_answer, load_model, select_device
+from quick_check_qwen_adapter import load_model, select_device, stream_generate_answer
 
 
 STOPWORDS = {
@@ -189,9 +189,22 @@ class QwenRagGui:
         self.chunks_text.pack(fill=tk.BOTH, expand=True)
         lower.add(chunks_frame, weight=1)
 
-        answer_frame = ttk.Labelframe(lower, text="Answer")
-        self.answer_text = tk.Text(answer_frame, wrap=tk.WORD, height=10)
+        answer_frame = ttk.Labelframe(lower, text="Model Output")
+        output_tabs = ttk.Notebook(answer_frame)
+        answer_tab = ttk.Frame(output_tabs)
+        thinking_tab = ttk.Frame(output_tabs)
+        stream_tab = ttk.Frame(output_tabs)
+        output_tabs.add(answer_tab, text="Answer")
+        output_tabs.add(thinking_tab, text="Thinking")
+        output_tabs.add(stream_tab, text="Stream")
+        output_tabs.pack(fill=tk.BOTH, expand=True)
+
+        self.answer_text = tk.Text(answer_tab, wrap=tk.WORD, height=10)
         self.answer_text.pack(fill=tk.BOTH, expand=True)
+        self.thinking_text = tk.Text(thinking_tab, wrap=tk.WORD, height=10)
+        self.thinking_text.pack(fill=tk.BOTH, expand=True)
+        self.stream_text = tk.Text(stream_tab, wrap=tk.WORD, height=10)
+        self.stream_text.pack(fill=tk.BOTH, expand=True)
         lower.add(answer_frame, weight=1)
 
     def load_model(self):
@@ -283,24 +296,29 @@ class QwenRagGui:
             return
         self._set_text(self.chunks_text, "\n\n---\n\n".join(chunks))
         self._set_text(self.answer_text, "Generating...")
+        self._set_text(self.thinking_text, "Generating...")
+        self._set_text(self.stream_text, "")
         self.status_var.set("Generating answer...")
 
         def worker():
             try:
-                answer, _ = generate_answer(
-                    self.model,
-                    self.tokenizer,
-                    question,
-                    chunks,
-                    max_new_tokens,
-                    do_sample=self.sample_var.get(),
-                    temperature=temperature,
-                    top_p=top_p,
-                    top_k=top_k,
-                    min_p=min_p,
-                    enable_thinking=self.thinking_var.get(),
-                )
-                self.worker_queue.put(("answer", answer))
+                for event in stream_generate_answer(
+                        self.model,
+                        self.tokenizer,
+                        question,
+                        chunks,
+                        max_new_tokens,
+                        do_sample=self.sample_var.get(),
+                        temperature=temperature,
+                        top_p=top_p,
+                        top_k=top_k,
+                        min_p=min_p,
+                        enable_thinking=self.thinking_var.get(),
+                ):
+                    if event["type"] == "token":
+                        self.worker_queue.put(("token", event["text"]))
+                    elif event["type"] == "final":
+                        self.worker_queue.put(("answer", event["answer"], event["thinking"], event["raw_answer"]))
             except Exception as exc:
                 self.worker_queue.put(("error", str(exc)))
 
@@ -314,8 +332,13 @@ class QwenRagGui:
                 if kind == "model_loaded":
                     _, self.model, self.tokenizer, device = item
                     self.status_var.set(f"Model loaded on {device}")
+                elif kind == "token":
+                    self.stream_text.insert(tk.END, item[1])
+                    self.stream_text.see(tk.END)
                 elif kind == "answer":
                     self._set_text(self.answer_text, item[1])
+                    thinking = item[2].strip() or "(no thinking block emitted)"
+                    self._set_text(self.thinking_text, thinking)
                     self.status_var.set("Ready")
                 elif kind == "error":
                     self.status_var.set("Error")

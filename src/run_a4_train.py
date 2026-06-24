@@ -8,7 +8,7 @@ import sys
 import numpy as np
 import torch
 from datasets import load_from_disk, Dataset
-from transformers import AutoModel, AutoModelForCausalLM, AutoTokenizer, TrainingArguments, Trainer, DataCollatorForSeq2Seq
+from transformers import AutoModel, AutoModelForCausalLM, AutoTokenizer, TrainingArguments, Trainer, DataCollatorForSeq2Seq, TrainerCallback
 from transformers.trainer_utils import get_last_checkpoint
 from peft import LoraConfig, get_peft_model, TaskType, PeftModel
 from nltk.translate.meteor_score import meteor_score
@@ -99,21 +99,71 @@ def preflight_checks():
 
 preflight_checks()
 
+
+class StatelessEarlyStoppingCallback(TrainerCallback):
+    """Early stopping without Trainer callback-state serialization.
+
+    Some Transformers builds can crash while saving checkpoints if the built-in
+    EarlyStoppingCallback state is not present in trainer_state.json during a
+    resumed run. This callback keeps the same eval-loss stopping behavior for
+    the current run, while leaving checkpoint state serialization alone.
+    """
+
+    def __init__(self, patience, threshold=0.0):
+        self.patience = int(patience)
+        self.threshold = float(threshold)
+        self.best_metric = None
+        self.bad_evals = 0
+
+    def on_evaluate(self, args, state, control, metrics=None, **kwargs):
+        metrics = metrics or {}
+        metric_name = args.metric_for_best_model or "eval_loss"
+        metric_value = metrics.get(metric_name)
+        if metric_value is None:
+            return control
+
+        if self.best_metric is None or metric_value < self.best_metric - self.threshold:
+            self.best_metric = metric_value
+            self.bad_evals = 0
+            return control
+
+        self.bad_evals += 1
+        print(
+            f"[*] Early stopping watch: {metric_name}={metric_value:.6g}, "
+            f"best={self.best_metric:.6g}, bad_evals={self.bad_evals}/{self.patience}",
+            flush=True,
+        )
+        if self.bad_evals >= self.patience:
+            print("[*] Early stopping triggered.", flush=True)
+            control.should_training_stop = True
+        return control
+
 # Training length: 80 quick steps by default (reproduces saved results).
 # On CINECA you can afford a full pass: export A4_MAX_STEPS=500 in the SLURM
 # script (~1 epoch with effective batch size 16) and compare in the report.
 MAX_STEPS = int(os.environ.get("A4_MAX_STEPS", "80"))
+NUM_TRAIN_EPOCHS = float(os.environ.get("A4_NUM_TRAIN_EPOCHS", "2"))
 MAX_LENGTH = int(os.environ.get("A4_MAX_LENGTH", "1024"))
 NO_ANSWER_TARGET = os.environ.get("A4_NO_ANSWER_TARGET", "Not present in the provided documents.")
 NO_ANSWER_AUG_PROB = float(os.environ.get("A4_NO_ANSWER_AUG_PROB", "0.15"))
 GOLD_POSITION_AUG_PROB = float(os.environ.get("A4_GOLD_POSITION_AUG_PROB", "0.50"))
 AUGMENT_DEV = os.environ.get("A4_AUGMENT_DEV", "0") == "1"
+TEACHER_LAYOUT_SEED = int(os.environ.get("A4_TEACHER_LAYOUT_SEED", "42"))
 teacher_distillation_path = os.environ.get("A4_TEACHER_DISTILLATION_PATH", "").strip()
+dev_teacher_distillation_path = os.environ.get("A4_DEV_TEACHER_DISTILLATION_PATH", "").strip()
+SKIP_MISSING_TEACHER_TARGETS = os.environ.get("A4_SKIP_MISSING_TEACHER_TARGETS", "1") == "1"
 TRAIN_ENABLE_THINKING = os.environ.get("A4_TRAIN_ENABLE_THINKING", "0") == "1"
 INFERENCE_ENABLE_THINKING = os.environ.get("A4_INFERENCE_ENABLE_THINKING", "0") == "1"
 INFERENCE_MAX_NEW_TOKENS = int(
     os.environ.get("A4_INFERENCE_MAX_NEW_TOKENS", "256" if INFERENCE_ENABLE_THINKING else "50")
 )
+INFERENCE_BATCH_SIZE = int(os.environ.get("A4_INFERENCE_BATCH_SIZE", "64"))
+TRAIN_BATCH_SIZE = int(os.environ.get("A4_TRAIN_BATCH_SIZE", "8"))
+EVAL_BATCH_SIZE = int(os.environ.get("A4_EVAL_BATCH_SIZE", str(TRAIN_BATCH_SIZE)))
+GRADIENT_ACCUMULATION_STEPS = int(os.environ.get("A4_GRADIENT_ACCUMULATION_STEPS", "2"))
+EVAL_FRACTION_OF_EPOCH = float(os.environ.get("A4_EVAL_FRACTION_OF_EPOCH", "0.1"))
+EARLY_STOPPING_PATIENCE = int(os.environ.get("A4_EARLY_STOPPING_PATIENCE", "3"))
+EARLY_STOPPING_THRESHOLD = float(os.environ.get("A4_EARLY_STOPPING_THRESHOLD", "0.0"))
 
 # Paths and Config
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -403,7 +453,7 @@ device = "cuda" if torch.cuda.is_available() else "cpu"
 print(
     f"[*] Torch runtime: version={torch.__version__}, "
     f"cuda_version={torch.version.cuda}, cuda_available={torch.cuda.is_available()}, "
-    f"device={device}",
+    f"device={device}, device_count={torch.cuda.device_count()}",
     flush=True
 )
 if device != "cuda" and os.environ.get("A4_ALLOW_CPU", "0") != "1":
@@ -543,7 +593,7 @@ def model_inference(model_obj, tokenizer_obj, query_list):
         results.append(strip_thinking_from_answer(content))
     return results, input_texts
 
-def run_rag_inference(model_obj, tokenizer_obj, run_label, batch_size=32):
+def run_rag_inference(model_obj, tokenizer_obj, run_label, batch_size=INFERENCE_BATCH_SIZE):
     test_results = {}
     blind_results = {}
     start_time = time.time()
@@ -631,58 +681,18 @@ def evaluate_test_predictions(results_dict, run_label):
     print("==========================================\n")
     return metrics
 
-# ============================================================
-# BASE MODEL INFERENCE BEFORE FINE-TUNING
-# ============================================================
-print("[*] Loading base model for pre-fine-tune RAG evaluation...")
-tokenizer_base = AutoTokenizer.from_pretrained(MODEL_NAME, padding_side="left")
-if tokenizer_base.pad_token is None:
-    tokenizer_base.pad_token = tokenizer_base.eos_token
-
-model_base = AutoModelForCausalLM.from_pretrained(
-    MODEL_NAME,
-    torch_dtype=torch.bfloat16,
-    device_map="auto",
-    attn_implementation="sdpa"
-)
-model_base.eval()
-
-model_base_test, model_base_blind, base_time = run_rag_inference(
-    model_base,
-    tokenizer_base,
-    MODEL_LABEL_BASE
-)
-
-print("[*] Saving pre-fine-tune outputs to JSONL files...")
-base_test_output_path = os.path.join(json_dir, f"{group_name}-all-test-{MODEL_SLUG}-prefinetune-rag.jsonl")
-base_blind_output_path = os.path.join(json_dir, f"{group_name}-blind-{MODEL_SLUG}-prefinetune-rag.jsonl")
-save_to_jsonl(base_test_output_path, model_base_test)
-save_to_jsonl(base_blind_output_path, model_base_blind)
-
-print("[*] Cleaning up pre-fine-tune model memory...")
-del model_base
-del tokenizer_base
-gc.collect()
-torch.cuda.empty_cache()
-
-print("[*] Evaluating pre-fine-tune performance...")
-metrics_base = evaluate_test_predictions(model_base_test, MODEL_LABEL_BASE)
-base_json_path = os.path.join(results_dir, f"{MODEL_STEM}_prefinetune_test.json")
-with open(base_json_path, "w", encoding="utf-8") as f:
-    json.dump(metrics_base, f, indent=4)
-print(f"[*] Saved pre-fine-tune test metrics to: {base_json_path}")
-
 print("[*] Formatting training dataset with gold chunk + retriever negatives...")
 tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME, padding_side="right")
 if tokenizer.pad_token is None:
     tokenizer.pad_token = tokenizer.eos_token
 
-def load_teacher_targets(filepath):
+def load_teacher_targets(filepath, label):
     if not filepath:
-        return {}
+        return {}, {}
     if not os.path.exists(filepath):
-        raise SystemExit(f"[!] A4_TEACHER_DISTILLATION_PATH does not exist: {filepath}")
+        raise SystemExit(f"[!] {label} teacher distillation path does not exist: {filepath}")
     targets = {}
+    negative_targets = {}
     source_counts = {}
     with open(filepath, "r", encoding="utf-8") as f:
         for line in f:
@@ -690,38 +700,77 @@ def load_teacher_targets(filepath):
                 continue
             record = json.loads(line)
             q_id = str(record["query_id"])
+            kind = str(record.get("kind", "gold_context"))
             target = str(record.get("target", "")).strip()
             if not target:
                 raise SystemExit(f"[!] Empty distillation target for query_id={q_id}")
-            if q_id in targets:
-                raise SystemExit(f"[!] Duplicate distillation target for query_id={q_id}")
-            targets[q_id] = target
+            target_dict = negative_targets if kind == "negative_only" else targets
+            if q_id in target_dict:
+                raise SystemExit(f"[!] Duplicate distillation target for query_id={q_id}, kind={kind}")
+            target_dict[q_id] = target
             source = record.get("target_source", "unknown")
             source_counts[source] = source_counts.get(source, 0) + 1
-    print(f"[*] Loaded {len(targets)} teacher distillation targets from: {filepath}")
-    print(f"[*] Teacher target sources: {source_counts}")
-    return targets
+    print(f"[*] Loaded {len(targets)} {label} teacher distillation targets from: {filepath}")
+    print(f"[*] Loaded {len(negative_targets)} {label} teacher no-answer distillation targets from: {filepath}")
+    print(f"[*] {label} teacher target sources: {source_counts}")
+    return targets, negative_targets
 
-teacher_targets = load_teacher_targets(teacher_distillation_path)
+teacher_targets, teacher_negative_targets = load_teacher_targets(teacher_distillation_path, "train")
+dev_teacher_targets, dev_teacher_negative_targets = load_teacher_targets(dev_teacher_distillation_path, "dev")
 print(f"[*] Train chat template thinking enabled: {TRAIN_ENABLE_THINKING}")
 print(f"[*] Inference chat template thinking enabled: {INFERENCE_ENABLE_THINKING}")
 print(f"[*] Inference max_new_tokens: {INFERENCE_MAX_NEW_TOKENS}")
+print(f"[*] Inference batch size: {INFERENCE_BATCH_SIZE}")
 
 
-def make_no_answer_target():
+def compact_chunk_summary(chunk, max_words=24):
+    words = str(chunk).strip().replace("\n", " ").split()
+    if not words:
+        return "empty document"
+    summary = " ".join(words[:max_words])
+    if len(words) > max_words:
+        summary += "..."
+    return summary
+
+
+def make_no_answer_target(query, chunks):
     if not TRAIN_ENABLE_THINKING:
         return NO_ANSWER_TARGET
+    padded_chunks = list(chunks) + [""] * (3 - len(chunks))
+    doc_summaries = " ".join(
+        f"Doc {idx + 1}: {compact_chunk_summary(chunk)}"
+        for idx, chunk in enumerate(padded_chunks[:3])
+    )
     return (
         "<think>\n"
-        "Reasoning: The retrieved chunks were checked, but none provides enough supported information to answer the question.\n"
+        f"{doc_summaries} "
+        "I compare these three retrieved documents with the question instead of using outside knowledge. "
+        "The retrieved documents do not contain a supported statement that answers the question. "
+        "Because the answer is not grounded in the provided documents, I should abstain.\n"
         "</think>\n\n"
         f"{NO_ANSWER_TARGET}"
+    )
+
+
+def make_gold_fallback_target(gold_answer):
+    gold_answer = str(gold_answer).strip()
+    if not TRAIN_ENABLE_THINKING:
+        return gold_answer
+    return (
+        "<think>\n"
+        f"The retrieved documents support this short answer, {gold_answer}.\n"
+        "</think>\n\n"
+        f"{gold_answer}"
     )
 
 
 def build_sft_examples(rows, rankings, split_name):
     examples = []
     missing_rankings = []
+    missing_teacher_targets = 0
+    skipped_missing_teacher_targets = 0
+    split_teacher_targets = teacher_targets if split_name == "train" else dev_teacher_targets
+    split_negative_targets = teacher_negative_targets if split_name == "train" else dev_teacher_negative_targets
 
     def add_example(query, chunks, target):
         rag_prompt = build_rag_prompt(query, chunks)
@@ -753,12 +802,21 @@ def build_sft_examples(rows, rankings, split_name):
         correct_chunk = row['answer']
         candidates = row['candidate_chunks']
         q_id = str(row['query_id'])
-        if split_name == "train" and teacher_targets:
-            if q_id not in teacher_targets:
-                raise SystemExit(f"[!] Missing teacher distillation target for train query_id={q_id}")
-            target_answer = teacher_targets[q_id]
+        if split_teacher_targets:
+            target_answer = split_teacher_targets.get(q_id)
+            if target_answer is None:
+                missing_teacher_targets += 1
+                if SKIP_MISSING_TEACHER_TARGETS:
+                    skipped_missing_teacher_targets += 1
+                    continue
+                target_answer = make_gold_fallback_target(get_ground_truth_string(row))
         else:
-            target_answer = get_ground_truth_string(row)
+            if SKIP_MISSING_TEACHER_TARGETS:
+                raise SystemExit(
+                    f"[!] No {split_name} teacher targets loaded and "
+                    "A4_SKIP_MISSING_TEACHER_TARGETS=1. Generate/filter teacher labels first."
+                )
+            target_answer = make_gold_fallback_target(get_ground_truth_string(row))
 
         gold_idx = row.get('answer_pos')
         ranked_indices = rankings.get(q_id)
@@ -781,7 +839,9 @@ def build_sft_examples(rows, rankings, split_name):
             [negatives[0], negatives[1], correct_chunk],
             [negatives[0], correct_chunk, negatives[1]],
         ]
-        rng = random.Random(f"{split_name}:{q_id}")
+        # Must match generate_teacher_distillation.build_examples(), otherwise
+        # teacher reasoning like "Document 3 answers..." points to the wrong chunk.
+        rng = random.Random(f"{TEACHER_LAYOUT_SEED}:{split_name}:{q_id}")
         base_layout = gold_position_layouts[rng.randrange(len(gold_position_layouts))]
         add_example(query, edge_reorder(base_layout), target_answer)
 
@@ -791,8 +851,11 @@ def build_sft_examples(rows, rankings, split_name):
             position_aug_added += 1
 
         if do_augment and len(negatives) >= 3 and rng.random() < NO_ANSWER_AUG_PROB:
-            add_example(query, edge_reorder(negatives[:3]), make_no_answer_target())
-            no_answer_added += 1
+            negative_chunks = edge_reorder(negatives[:3])
+            negative_target = split_negative_targets.get(q_id)
+            if negative_target:
+                add_example(query, negative_chunks, negative_target)
+                no_answer_added += 1
 
     if missing_rankings:
         preview = ", ".join(missing_rankings[:10])
@@ -805,6 +868,17 @@ def build_sft_examples(rows, rankings, split_name):
         f"[*] Built {len(examples)} {split_name} SFT examples "
         f"(position_aug={position_aug_added}, no_answer_aug={no_answer_added})."
     )
+    if missing_teacher_targets:
+        if SKIP_MISSING_TEACHER_TARGETS:
+            print(
+                f"[*] Skipped {skipped_missing_teacher_targets} {split_name} rows "
+                "missing from the teacher distillation file."
+            )
+        else:
+            print(
+                f"[*] Used gold fallback for {missing_teacher_targets} {split_name} rows "
+                "missing from the teacher distillation file."
+            )
     return examples
 
 train_data = build_sft_examples(ds_train, train_retriever_rankings, "train")
@@ -832,6 +906,18 @@ train_dataset = raw_dataset.map(tokenize_function, remove_columns=["prompt", "fu
 raw_eval_dataset = Dataset.from_list(dev_data)
 eval_dataset = raw_eval_dataset.map(tokenize_function, remove_columns=["prompt", "full_text"])
 
+steps_per_epoch = max(
+    1,
+    int(np.ceil(len(train_dataset) / max(1, TRAIN_BATCH_SIZE * GRADIENT_ACCUMULATION_STEPS)))
+)
+eval_save_steps = max(1, int(round(steps_per_epoch * EVAL_FRACTION_OF_EPOCH)))
+print(
+    f"[*] Training schedule: epochs={NUM_TRAIN_EPOCHS}, max_steps={MAX_STEPS}, "
+    f"steps_per_epoch~{steps_per_epoch}, eval/save every {eval_save_steps} steps "
+    f"({EVAL_FRACTION_OF_EPOCH:.2f} epoch), early_stopping_patience={EARLY_STOPPING_PATIENCE}.",
+    flush=True
+)
+
 print(f"[*] Loading model {MODEL_NAME} for training with SDPA...")
 model = AutoModelForCausalLM.from_pretrained(
     MODEL_NAME,
@@ -853,19 +939,20 @@ model.print_trainable_parameters()
 
 training_args = TrainingArguments(
     output_dir=training_checkpoints_dir,
-    per_device_train_batch_size=8,
-    per_device_eval_batch_size=8,
-    gradient_accumulation_steps=2,
+    per_device_train_batch_size=TRAIN_BATCH_SIZE,
+    per_device_eval_batch_size=EVAL_BATCH_SIZE,
+    gradient_accumulation_steps=GRADIENT_ACCUMULATION_STEPS,
     learning_rate=2e-4,
     logging_steps=10,
     max_steps=MAX_STEPS,
+    num_train_epochs=NUM_TRAIN_EPOCHS,
     bf16=True,
     fp16=False,
     optim="adamw_torch",
     eval_strategy="steps",
-    eval_steps=50,
+    eval_steps=eval_save_steps,
     save_strategy="steps",
-    save_steps=50,
+    save_steps=eval_save_steps,
     save_total_limit=2,
     load_best_model_at_end=True,
     metric_for_best_model="eval_loss",
@@ -879,9 +966,15 @@ trainer = Trainer(
     eval_dataset=eval_dataset,
     data_collator=DataCollatorForSeq2Seq(tokenizer, pad_to_multiple_of=8, return_tensors="pt", padding=True),
     args=training_args,
+    callbacks=[
+        StatelessEarlyStoppingCallback(
+            patience=EARLY_STOPPING_PATIENCE,
+            threshold=EARLY_STOPPING_THRESHOLD,
+        )
+    ],
 )
 
-print(f"[*] Training PEFT Adapter ({MAX_STEPS} steps, max_length={MAX_LENGTH})...")
+print(f"[*] Training PEFT Adapter ({NUM_TRAIN_EPOCHS} epochs, max_steps={MAX_STEPS}, max_length={MAX_LENGTH})...")
 last_checkpoint = get_last_checkpoint(training_checkpoints_dir) if os.path.isdir(training_checkpoints_dir) else None
 if last_checkpoint:
     print(f"[*] Resuming training from checkpoint: {last_checkpoint}")
@@ -900,156 +993,4 @@ del trainer
 gc.collect()
 torch.cuda.empty_cache()
 
-# ============================================================
-# FINE-TUNED INFERENCE & EVALUATION
-# ============================================================
-print("[*] Loading base model + adapter for post-fine-tune RAG evaluation...")
-tokenizer_ft = AutoTokenizer.from_pretrained(MODEL_NAME, padding_side="left")
-if tokenizer_ft.pad_token is None:
-    tokenizer_ft.pad_token = tokenizer_ft.eos_token
-
-base_model = AutoModelForCausalLM.from_pretrained(
-    MODEL_NAME,
-    torch_dtype=torch.bfloat16,
-    device_map="auto",
-    attn_implementation="sdpa"
-)
-model_ft = PeftModel.from_pretrained(base_model, adapter_path)
-model_ft.eval()
-
-model_ft_test, model_ft_blind, ft_time = run_rag_inference(
-    model_ft,
-    tokenizer_ft,
-    MODEL_LABEL_FT
-)
-
-# Save output JSONL files
-print("[*] Saving fine-tuned outputs to JSONL files...")
-test_output_path = os.path.join(json_dir, f"{group_name}-all-test-{MODEL_SLUG}-finetuned.jsonl")
-blind_output_path = os.path.join(json_dir, f"{group_name}-blind-{MODEL_SLUG}-finetuned.jsonl")
-save_to_jsonl(test_output_path, model_ft_test)
-save_to_jsonl(blind_output_path, model_ft_blind)
-
-print("[*] Cleaning up fine-tuned model memory before metrics...")
-del model_ft
-del base_model
-del tokenizer_ft
-gc.collect()
-torch.cuda.empty_cache()
-
-print("[*] Evaluating fine-tuned performance...")
-metrics_ft = evaluate_test_predictions(model_ft_test, MODEL_LABEL_FT)
-finetuned_json_path = os.path.join(results_dir, f"{MODEL_STEM}_finetuned_test.json")
-with open(finetuned_json_path, "w", encoding="utf-8") as f:
-    json.dump(metrics_ft, f, indent=4)
-print(f"[*] Saved fine-tuned test metrics to: {finetuned_json_path}")
-
-# Rewrite/re-append to report TXT safely
-if os.path.exists(master_metrics_path):
-    with open(master_metrics_path, 'r', encoding='utf-8') as f:
-        content = f.read()
-    report_lines = content.split('\n')
-    filtered_lines = []
-    skip = False
-    for line in report_lines:
-        if "=== [A4]" in line:
-            skip = True
-        if skip and line == "":
-            skip = False
-            continue
-        if not skip:
-            filtered_lines.append(line)
-    while filtered_lines and filtered_lines[-1].strip() == "":
-        filtered_lines.pop()
-    cleaned_content = "\n".join(filtered_lines) + "\n"
-    with open(master_metrics_path, 'w', encoding='utf-8') as f:
-        f.write(cleaned_content)
-
-# Append to master metrics report TXT
-with open(master_metrics_path, "a", encoding="utf-8") as f:
-    f.write("\n=== [A4] QWEN3-1.7B RAG INFERENCE TIME ===\n")
-    f.write(f"{MODEL_LABEL_BASE}: {base_time:.2f} seconds\n")
-    f.write(f"{MODEL_LABEL_FT}   : {ft_time:.2f} seconds\n")
-    f.write("-----------------------------------\n")
-
-    f.write("\n=== [A4] QWEN3-1.7B RAG AUTOMATIC METRICS ===\n")
-    f.write(f"[{MODEL_METRIC_KEY_BASE}]\n")
-    f.write(f"Exact Match (EM) : {metrics_base['EM']:.2f}%\n")
-    f.write(f"sub-Exact Match  : {metrics_base['subEM']:.2f}%\n")
-    f.write(f"METEOR Score     : {metrics_base['METEOR']:.2f}%\n\n")
-    f.write(f"[{MODEL_METRIC_KEY_FT}]\n")
-    f.write(f"Exact Match (EM) : {metrics_ft['EM']:.2f}%\n")
-    f.write(f"sub-Exact Match  : {metrics_ft['subEM']:.2f}%\n")
-    f.write(f"METEOR Score     : {metrics_ft['METEOR']:.2f}%\n")
-    f.write("=========================================\n\n")
-
-    f.write("\n=== [A4] QWEN3-1.7B RAG BERTSCORE METRICS ===\n")
-    f.write(f"[{MODEL_METRIC_KEY_BASE}]\n")
-    f.write(f"BERTScore F1        : {metrics_base['BERTScore_F1']:.2f}%\n")
-    f.write(f"BERTScore Precision : {metrics_base['BERTScore_Precision']:.2f}%\n")
-    f.write(f"BERTScore Recall    : {metrics_base['BERTScore_Recall']:.2f}%\n\n")
-    f.write(f"[{MODEL_METRIC_KEY_FT}]\n")
-    f.write(f"BERTScore F1        : {metrics_ft['BERTScore_F1']:.2f}%\n")
-    f.write(f"BERTScore Precision : {metrics_ft['BERTScore_Precision']:.2f}%\n")
-    f.write(f"BERTScore Recall    : {metrics_ft['BERTScore_Recall']:.2f}%\n")
-    f.write("============================================\n\n")
-print(f"[*] Appended pre/fine-tune metrics to: {master_metrics_path}")
-
-# Update inference_times_results.json
-times_json_path = os.path.join(results_dir, "inference_times_results.json")
-if os.path.exists(times_json_path):
-    try:
-        with open(times_json_path, "r", encoding="utf-8") as f:
-            times_db = json.load(f)
-    except Exception:
-        times_db = {}
-else:
-    times_db = {}
-
-times_db[MODEL_METRIC_KEY_BASE] = round(base_time, 2)
-times_db[MODEL_METRIC_KEY_FT] = round(ft_time, 2)
-
-try:
-    with open(times_json_path, "w", encoding="utf-8") as f:
-        json.dump(times_db, f, indent=4)
-    print(f"[*] Updated inference times saved back to: {times_json_path}")
-except Exception as e:
-    print(f"[!] Warning: Could not write updated inference times to JSON: {e}")
-
-# Update b2_automatic_metrics_results.json
-b2_json_path = os.path.join(results_dir, "b2_automatic_metrics_results.json")
-if os.path.exists(b2_json_path):
-    with open(b2_json_path, "r", encoding="utf-8") as f:
-        b2_results = json.load(f)
-    b2_results[MODEL_METRIC_KEY_BASE] = {
-        "EM": metrics_base["EM"],
-        "subEM": metrics_base["subEM"],
-        "METEOR": metrics_base["METEOR"]
-    }
-    b2_results[MODEL_METRIC_KEY_FT] = {
-        "EM": metrics_ft["EM"],
-        "subEM": metrics_ft["subEM"],
-        "METEOR": metrics_ft["METEOR"]
-    }
-    with open(b2_json_path, "w", encoding="utf-8") as f:
-        json.dump(b2_results, f, indent=4)
-
-# Update Better_Than_C-3PO_a2_bertscore_results.json
-a2_bert_json_path = os.path.join(results_dir, f"{group_name}_a2_bertscore_results.json")
-if os.path.exists(a2_bert_json_path):
-    with open(a2_bert_json_path, "r", encoding="utf-8") as f:
-        a2_bert_results = json.load(f)
-    a2_bert_results[MODEL_METRIC_KEY_BASE] = {
-        "BERTScore_F1": metrics_base["BERTScore_F1"],
-        "BERTScore_Precision": metrics_base["BERTScore_Precision"],
-        "BERTScore_Recall": metrics_base["BERTScore_Recall"]
-    }
-    a2_bert_results[MODEL_METRIC_KEY_FT] = {
-        "BERTScore_F1": metrics_ft["BERTScore_F1"],
-        "BERTScore_Precision": metrics_ft["BERTScore_Precision"],
-        "BERTScore_Recall": metrics_ft["BERTScore_Recall"]
-    }
-    with open(a2_bert_json_path, "w", encoding="utf-8") as f:
-        json.dump(a2_bert_results, f, indent=4)
-
-print("[*] SUCCESS!")
+print("[*] Train-only run complete. Use src/run_a4_compare.py to evaluate base vs fine-tuned models.")

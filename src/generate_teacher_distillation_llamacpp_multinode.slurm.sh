@@ -40,20 +40,26 @@ LLAMA_PARALLEL=${LLAMA_PARALLEL:-1}
 LLAMA_BATCH=${LLAMA_BATCH:-512}
 LLAMA_UBATCH=${LLAMA_UBATCH:-128}
 TEACHER_NUM_SHARDS=${TEACHER_NUM_SHARDS:-${SLURM_JOB_NUM_NODES:-8}}
+TEACHER_INCLUDE_NO_ANSWER_PROB=${TEACHER_INCLUDE_NO_ANSWER_PROB:-0.25}
+TEACHER_SPLIT=${TEACHER_SPLIT:-train}
 SHARD_START=${SHARD_START:-0}
 SHARDS_PER_JOB=${SHARDS_PER_JOB:-${SLURM_JOB_NUM_NODES:-8}}
 SHARD_END=$((SHARD_START + SHARDS_PER_JOB - 1))
 MERGE_SHARDS=${MERGE_SHARDS:-auto}
-RANKINGS_PATH=${RANKINGS_PATH:-$PROJECT_DIR/output/json/Better_Than_C-3PO-train-all-MiniLM-L6-v2-mnrl.jsonl}
+RANKINGS_PATH=${RANKINGS_PATH:-$PROJECT_DIR/output/json/Better_Than_C-3PO-${TEACHER_SPLIT}-all-MiniLM-L6-v2-mnrl.jsonl}
 OPENAI_CONCURRENCY=${OPENAI_CONCURRENCY:-1}
-OUTPUT_STEM=${OUTPUT_STEM:-Better_Than_C-3PO-train-mimo-v2-flash-${GGUF_QUANT}-llamacpp-teacher-reasoning-answer-v2}
+TEACHER_REQUEST_TIMEOUT=${TEACHER_REQUEST_TIMEOUT:-120}
+TEACHER_PROGRESS_INTERVAL=${TEACHER_PROGRESS_INTERVAL:-1}
+TEACHER_MAX_ATTEMPTS=${TEACHER_MAX_ATTEMPTS:-1}
+OUTPUT_STEM=${OUTPUT_STEM:-Better_Than_C-3PO-${TEACHER_SPLIT}-mimo-v2-flash-${GGUF_QUANT}-llamacpp-teacher-docsummary-negatives}
 LOG_DIR=${LOG_DIR:-${SCRATCH:-$PROJECT_DIR}/mnlp_hw2/logs}
+TEACHER_OUTPUT_DIR=${TEACHER_OUTPUT_DIR:-${SCRATCH:-$PROJECT_DIR}/mnlp_hw2/output/json}
 
 export HF_HOME=${HF_HOME:-$SCRATCH/hf_cache}
 export HUGGINGFACE_HUB_CACHE=${HUGGINGFACE_HUB_CACHE:-$SCRATCH/hf_cache/hub}
 export HF_DATASETS_CACHE=${HF_DATASETS_CACHE:-$SCRATCH/hf_cache/datasets}
 export TOKENIZERS_PARALLELISM=false
-mkdir -p "$LOG_DIR" "$PROJECT_DIR/output/json/teacher_shards" "$HF_HOME" "$HF_DATASETS_CACHE"
+mkdir -p "$LOG_DIR" "$TEACHER_OUTPUT_DIR/teacher_shards" "$HF_HOME" "$HF_DATASETS_CACHE"
 
 if [ ! -x "$LLAMA_SERVER_BIN" ]; then
     if command -v llama-server >/dev/null 2>&1; then
@@ -101,7 +107,9 @@ fi
 
 echo "[*] llama.cpp GGUF multi-node teacher generation"
 echo "[*] Nodes allocated:    ${SLURM_JOB_NUM_NODES:-unknown}"
+echo "[*] Split:              $TEACHER_SPLIT"
 echo "[*] Shards:             $TEACHER_NUM_SHARDS"
+echo "[*] No-answer prob:     $TEACHER_INCLUDE_NO_ANSWER_PROB"
 echo "[*] Shard window:       $SHARD_START..$SHARD_END"
 echo "[*] Merge shards:       $MERGE_SHARDS"
 echo "[*] GGUF quant:         $GGUF_QUANT"
@@ -112,6 +120,9 @@ echo "[*] ctx/n_gpu_layers:   $LLAMA_CTX / $LLAMA_N_GPU_LAYERS"
 echo "[*] batch/ubatch:       $LLAMA_BATCH / $LLAMA_UBATCH"
 echo "[*] parallel:           $LLAMA_PARALLEL"
 echo "[*] client concurrency: $OPENAI_CONCURRENCY"
+echo "[*] request timeout:    $TEACHER_REQUEST_TIMEOUT"
+echo "[*] max attempts:       $TEACHER_MAX_ATTEMPTS"
+echo "[*] teacher output dir: $TEACHER_OUTPUT_DIR"
 echo "[*] Rankings:           $RANKINGS_PATH"
 if [ -n "${TEACHER_LIMIT:-}" ]; then
     echo "[*] Smoke-test limit per shard after sharding: $TEACHER_LIMIT"
@@ -119,7 +130,7 @@ fi
 
 run_shard() {
     local shard_index="$1"
-    local output_path="$PROJECT_DIR/output/json/teacher_shards/${OUTPUT_STEM}-shard-${shard_index}-of-${TEACHER_NUM_SHARDS}.jsonl"
+    local output_path="$TEACHER_OUTPUT_DIR/teacher_shards/${OUTPUT_STEM}-shard-${shard_index}-of-${TEACHER_NUM_SHARDS}.jsonl"
     local server_log="$LOG_DIR/llamacpp-shard-${shard_index}-of-${TEACHER_NUM_SHARDS}.log"
     local server_url="http://127.0.0.1:${LLAMA_PORT}"
 
@@ -171,9 +182,9 @@ run_shard() {
         extra_args+=(--limit "$TEACHER_LIMIT")
     fi
 
-    python -u "$PROJECT_DIR/src/generate_teacher_distillation_sglang.py" \
+    python -u "$PROJECT_DIR/src/generate_teacher_distillation.py" \
         --dataset "$PROJECT_DIR/data/hw2_dataset" \
-        --split train \
+        --split "$TEACHER_SPLIT" \
         --rankings "$RANKINGS_PATH" \
         --model "mimo-v2-flash-${GGUF_QUANT}-gguf" \
         --teacher-backend llamacpp \
@@ -182,16 +193,21 @@ run_shard() {
         --output "$output_path" \
         --num-shards "$TEACHER_NUM_SHARDS" \
         --shard-index "$shard_index" \
+        --include-no-answer-prob "$TEACHER_INCLUDE_NO_ANSWER_PROB" \
         --concurrency "$OPENAI_CONCURRENCY" \
-        --max-new-tokens 128 \
+        --max-new-tokens 192 \
         --temperature 0.0 \
         --top-p 1.0 \
         --stop $'\n\n' \
-        --request-timeout 600 \
+        --request-timeout "$TEACHER_REQUEST_TIMEOUT" \
         --server-timeout 2400 \
-        --progress-interval 100 \
+        --progress-interval "$TEACHER_PROGRESS_INTERVAL" \
         --resume \
+        --resume-keep-valid-only \
         --require-reasoning \
+        --require-complete-answer \
+        --require-gold-in-answer \
+        --max-attempts "$TEACHER_MAX_ATTEMPTS" \
         "${extra_args[@]}"
 
     cleanup
@@ -201,8 +217,8 @@ run_shard() {
 
 export PROJECT_DIR GGUF_DIR GGUF_QUANT GGUF_MODEL LLAMA_SERVER_BIN LLAMA_PORT
 export LLAMA_CTX LLAMA_N_GPU_LAYERS LLAMA_PARALLEL LLAMA_BATCH LLAMA_UBATCH
-export TEACHER_NUM_SHARDS SHARD_START SHARDS_PER_JOB SHARD_END MERGE_SHARDS
-export RANKINGS_PATH OPENAI_CONCURRENCY OUTPUT_STEM LOG_DIR
+export TEACHER_NUM_SHARDS TEACHER_INCLUDE_NO_ANSWER_PROB TEACHER_SPLIT SHARD_START SHARDS_PER_JOB SHARD_END MERGE_SHARDS
+export RANKINGS_PATH OPENAI_CONCURRENCY TEACHER_REQUEST_TIMEOUT TEACHER_PROGRESS_INTERVAL TEACHER_MAX_ATTEMPTS OUTPUT_STEM LOG_DIR TEACHER_OUTPUT_DIR
 export HF_HOME HUGGINGFACE_HUB_CACHE HF_DATASETS_CACHE TOKENIZERS_PARALLELISM
 export LD_LIBRARY_PATH
 export TEACHER_LIMIT="${TEACHER_LIMIT:-}"
@@ -210,7 +226,7 @@ export TEACHER_LIMIT="${TEACHER_LIMIT:-}"
 RUN_SHARD_DEF=$(declare -f run_shard)
 for shard_index in $(seq "$SHARD_START" "$SHARD_END"); do
     srun \
-        --export=ALL,PROJECT_DIR,GGUF_DIR,GGUF_QUANT,GGUF_MODEL,LLAMA_SERVER_BIN,LLAMA_PORT,LLAMA_CTX,LLAMA_N_GPU_LAYERS,LLAMA_PARALLEL,LLAMA_BATCH,LLAMA_UBATCH,TEACHER_NUM_SHARDS,SHARD_START,SHARDS_PER_JOB,SHARD_END,MERGE_SHARDS,RANKINGS_PATH,OPENAI_CONCURRENCY,OUTPUT_STEM,LOG_DIR,HF_HOME,HUGGINGFACE_HUB_CACHE,HF_DATASETS_CACHE,TOKENIZERS_PARALLELISM,LD_LIBRARY_PATH,TEACHER_LIMIT,SCRATCH \
+        --export=ALL,PROJECT_DIR,GGUF_DIR,GGUF_QUANT,GGUF_MODEL,LLAMA_SERVER_BIN,LLAMA_PORT,LLAMA_CTX,LLAMA_N_GPU_LAYERS,LLAMA_PARALLEL,LLAMA_BATCH,LLAMA_UBATCH,TEACHER_NUM_SHARDS,TEACHER_INCLUDE_NO_ANSWER_PROB,TEACHER_SPLIT,SHARD_START,SHARDS_PER_JOB,SHARD_END,MERGE_SHARDS,RANKINGS_PATH,OPENAI_CONCURRENCY,TEACHER_REQUEST_TIMEOUT,TEACHER_PROGRESS_INTERVAL,TEACHER_MAX_ATTEMPTS,OUTPUT_STEM,LOG_DIR,TEACHER_OUTPUT_DIR,HF_HOME,HUGGINGFACE_HUB_CACHE,HF_DATASETS_CACHE,TOKENIZERS_PARALLELISM,LD_LIBRARY_PATH,TEACHER_LIMIT,SCRATCH \
         --exclusive --nodes=1 --ntasks=1 --gres=gpu:4 \
         bash -lc "$RUN_SHARD_DEF; run_shard $shard_index" &
 done
@@ -222,8 +238,8 @@ if [ "$MERGE_SHARDS" != "1" ]; then
     echo "[*] Merge skipped for partial shard window."
     echo "[*] After all shard windows complete, merge with:"
     echo "    python -u $PROJECT_DIR/src/merge_teacher_shards.py \\"
-    echo "      --pattern '$PROJECT_DIR/output/json/teacher_shards/${OUTPUT_STEM}-shard-*-of-${TEACHER_NUM_SHARDS}.jsonl' \\"
-    echo "      --output '$PROJECT_DIR/output/json/${OUTPUT_STEM}.jsonl' \\"
+    echo "      --pattern '$TEACHER_OUTPUT_DIR/teacher_shards/${OUTPUT_STEM}-shard-*-of-${TEACHER_NUM_SHARDS}.jsonl' \\"
+    echo "      --output '$TEACHER_OUTPUT_DIR/${OUTPUT_STEM}.jsonl' \\"
     echo "      --expected-rows 6800"
     exit 0
 fi
@@ -235,17 +251,21 @@ else
     exit 1
 fi
 
-MERGED_OUTPUT="$PROJECT_DIR/output/json/${OUTPUT_STEM}.jsonl"
-SHARD_PATTERN="$PROJECT_DIR/output/json/teacher_shards/${OUTPUT_STEM}-shard-*-of-${TEACHER_NUM_SHARDS}.jsonl"
-EXPECTED_ROWS=${EXPECTED_ROWS:-6800}
-if [ -n "${TEACHER_LIMIT:-}" ]; then
-    EXPECTED_ROWS=$((TEACHER_LIMIT * TEACHER_NUM_SHARDS))
+MERGED_OUTPUT="$TEACHER_OUTPUT_DIR/${OUTPUT_STEM}.jsonl"
+SHARD_PATTERN="$TEACHER_OUTPUT_DIR/teacher_shards/${OUTPUT_STEM}-shard-*-of-${TEACHER_NUM_SHARDS}.jsonl"
+merge_args=(
+    --pattern "$SHARD_PATTERN"
+    --output "$MERGED_OUTPUT"
+)
+if [ -n "${EXPECTED_ROWS:-}" ]; then
+    merge_args+=(--expected-rows "$EXPECTED_ROWS")
+elif [ -n "${TEACHER_LIMIT:-}" ] && [ "$TEACHER_INCLUDE_NO_ANSWER_PROB" = "0" ]; then
+    merge_args+=(--expected-rows "$((TEACHER_LIMIT * TEACHER_NUM_SHARDS))")
+elif [ "$TEACHER_INCLUDE_NO_ANSWER_PROB" = "0" ]; then
+    merge_args+=(--expected-rows 6800)
 fi
 
-python -u "$PROJECT_DIR/src/merge_teacher_shards.py" \
-    --pattern "$SHARD_PATTERN" \
-    --output "$MERGED_OUTPUT" \
-    --expected-rows "$EXPECTED_ROWS"
+python -u "$PROJECT_DIR/src/merge_teacher_shards.py" "${merge_args[@]}"
 
 echo "[*] Merged teacher labels: $MERGED_OUTPUT"
 echo "[*] Filtering is intentionally not run here. Inspect merge statistics first."

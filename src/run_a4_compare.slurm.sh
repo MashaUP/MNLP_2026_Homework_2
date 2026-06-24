@@ -26,18 +26,17 @@
 # CANCEL:    scancel <job_id>
 # ============================================================================
 
-#SBATCH --job-name=a4_qwen3_1_7b_lora
-#SBATCH --output=/leonardo_scratch/large/userexternal/lzualdi0/mnlp_hw2/logs/a4_lora-%x-%j.out
-#SBATCH --error=/leonardo_scratch/large/userexternal/lzualdi0/mnlp_hw2/logs/a4_lora-%x-%j.err
+#SBATCH --job-name=a4_qwen3_1_7b_compare
+#SBATCH --output=/leonardo_scratch/large/userexternal/lzualdi0/mnlp_hw2/logs/a4_compare-%x-%j.out
+#SBATCH --error=/leonardo_scratch/large/userexternal/lzualdi0/mnlp_hw2/logs/a4_compare-%x-%j.err
 #SBATCH -A IscrC_MNLP26              # project account (saldo -b to check)
 #SBATCH -p boost_usr_prod            # booster partition (slide 24)
-#SBATCH --qos=boost_qos_dbg
-#SBATCH --time=00:30:00
+#SBATCH --time=01:00:00
 #SBATCH -N 1
 #SBATCH --ntasks=1
 #SBATCH --ntasks-per-node=1
 #SBATCH --cpus-per-task=8
-#SBATCH --gres=gpu:1                 # 1x A100 64GB is plenty for a 1.7B LoRA run
+#SBATCH --gres=gpu:1                 # Compare/eval only; one A100 is enough
 
 set -euo pipefail
 
@@ -106,11 +105,11 @@ fi
 # Already exported by setup_runtime_env().
 
 # --- Local MiniLM retriever from HW1. If the train rankings do not exist,
-#     run_a4_training.py will generate them here and then reuse them. ---
+#     run_a4_compare.py will generate them here and then reuse them. ---
 export A4_RETRIEVER_MODEL_PATH=$PROJECT_DIR/output/models/minilm-all-nli-mnrl
 export A4_TRAIN_RETRIEVER_PATH=$PROJECT_DIR/output/json/Better_Than_C-3PO-train-all-MiniLM-L6-v2-mnrl.jsonl
 export A4_DEV_RETRIEVER_PATH=$PROJECT_DIR/output/json/Better_Than_C-3PO-dev-all-MiniLM-L6-v2-mnrl.jsonl
-export A4_RETRIEVER_BATCH_SIZE=1024
+export A4_RETRIEVER_BATCH_SIZE=2048
 export A4_RETRIEVER_MAX_LENGTH=256
 
 # --- Compute nodes have NO internet (slides 9-10): fail fast instead of
@@ -120,18 +119,14 @@ export HF_HUB_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
 export WANDB_MODE=offline
 
-# --- CINECA training length (~1 epoch with effective batch size 16) ---
-export A4_MAX_STEPS=500
+# --- Compare/eval settings ---
 export A4_MAX_LENGTH=1024
-export A4_ADAPTER_NAME=qwen3-1.7b-rag-lora-distilled
+export A4_ADAPTER_NAME=qwen3-1.7b-rag-lora-teacher-only
+export A4_OUTPUT_SUFFIX=qwen3-1.7b-teacher-only
 export A4_NO_ANSWER_TARGET="Not present in the provided documents."
-export A4_NO_ANSWER_AUG_PROB=0.15
-export A4_GOLD_POSITION_AUG_PROB=0.50
-export A4_AUGMENT_DEV=0
-export A4_TEACHER_DISTILLATION_PATH=$SCRATCH/mnlp_hw2/output/json/Better_Than_C-3PO-train-mimo-v2-flash-Q4_K_M-llamacpp-teacher-filtered-thinking.jsonl
-export A4_TRAIN_ENABLE_THINKING=1
 export A4_INFERENCE_ENABLE_THINKING=1
 export A4_INFERENCE_MAX_NEW_TOKENS=256
+export A4_INFERENCE_BATCH_SIZE=64
 
 # --- Run ---
 nvidia-smi
@@ -147,4 +142,4 @@ print(
 if not torch.cuda.is_available():
     raise SystemExit("[PREFLIGHT FAILED] PyTorch cannot see CUDA. Reinstall CUDA-enabled torch in this venv.")
 PY
-python -u "$PROJECT_DIR/src/run_a4_training.py"
+python -u "$PROJECT_DIR/src/run_a4_compare.py"

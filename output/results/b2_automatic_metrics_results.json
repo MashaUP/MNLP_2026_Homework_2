@@ -28,30 +28,5 @@
         "EM": 20.7,
         "subEM": 30.049999999999997,
         "METEOR": 30.40754618434503
-    },
-    "SmolLM2_FewShot": {
-        "EM": 20.4,
-        "subEM": 24.0,
-        "METEOR": 25.083579595488843
-    },
-    "SmolLM2_Finetuned": {
-        "EM": 31.35,
-        "subEM": 36.35,
-        "METEOR": 37.71552310125521
-    },
-    "SmolLM2_Wikidata": {
-        "EM": 19.25,
-        "subEM": 28.6,
-        "METEOR": 28.93
-    },
-    "Qwen3_1_7B_PreFineTune": {
-        "EM": 34.5,
-        "subEM": 36.9,
-        "METEOR": 38.55975394049677
-    },
-    "Qwen3_1_7B_Finetuned": {
-        "EM": 49.3,
-        "subEM": 55.800000000000004,
-        "METEOR": 53.861590641675974
     }
 }
