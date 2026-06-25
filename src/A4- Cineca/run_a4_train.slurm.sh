@@ -27,8 +27,8 @@
 # ============================================================================
 
 #SBATCH --job-name=a4_qwen3_1_7b_train
-#SBATCH --output=/leonardo_scratch/large/userexternal/lzualdi0/mnlp_hw2/logs/a4_train-%x-%j.out
-#SBATCH --error=/leonardo_scratch/large/userexternal/lzualdi0/mnlp_hw2/logs/a4_train-%x-%j.err
+#SBATCH --output=logs/a4_train-%x-%j.out
+#SBATCH --error=logs/a4_train-%x-%j.err
 #SBATCH -A IscrC_MNLP26              # project account (saldo -b to check)
 #SBATCH -p boost_usr_prod            # booster partition (slide 24)
 #SBATCH --qos=boost_qos_dbg
@@ -42,7 +42,8 @@
 set -euo pipefail
 
 PROJECT_DIR=${PROJECT_DIR:-$HOME/mnlp_hw2}
-mkdir -p "${SCRATCH:-/leonardo_scratch/large/userexternal/lzualdi0}/mnlp_hw2/logs"
+cd "$PROJECT_DIR"
+mkdir -p logs "${SCRATCH:?SCRATCH is not set}/mnlp_hw2/logs"
 
 setup_runtime_env() {
     module load profile/deeplrn cuda/12.1
@@ -127,15 +128,15 @@ export A4_EVAL_FRACTION_OF_EPOCH=0.1
 export A4_EARLY_STOPPING_PATIENCE=3
 export A4_EARLY_STOPPING_THRESHOLD=0.0
 export A4_MAX_LENGTH=1024
-export A4_ADAPTER_NAME=qwen3-1.7b-rag-lora-teacher-only
+export A4_ADAPTER_NAME=${A4_ADAPTER_NAME:-qwen3-1.7b-rag-lora-teacher-only}
 export A4_NO_ANSWER_TARGET="Not present in the provided documents."
-export A4_NO_ANSWER_AUG_PROB=0.25
-export A4_GOLD_POSITION_AUG_PROB=0.0
+export A4_NO_ANSWER_AUG_PROB=${A4_NO_ANSWER_AUG_PROB:-0.25}
+export A4_GOLD_POSITION_AUG_PROB=${A4_GOLD_POSITION_AUG_PROB:-0.0}
 export A4_AUGMENT_DEV=0
 export A4_TEACHER_LAYOUT_SEED=42
-export A4_TEACHER_DISTILLATION_PATH=$SCRATCH/mnlp_hw2/output/json/Better_Than_C-3PO-train-mimo-v2-flash-Q4_K_M-llamacpp-teacher-filtered-teacher-only-thinking.jsonl
-export A4_DEV_TEACHER_DISTILLATION_PATH=$SCRATCH/mnlp_hw2/output/json/Better_Than_C-3PO-dev-mimo-v2-flash-Q4_K_M-llamacpp-teacher-filtered-teacher-only-thinking.jsonl
-export A4_SKIP_MISSING_TEACHER_TARGETS=1
+export A4_TEACHER_DISTILLATION_PATH=${A4_TEACHER_DISTILLATION_PATH-$SCRATCH/mnlp_hw2/output/json/Better_Than_C-3PO-train-mimo-v2-flash-Q4_K_M-llamacpp-teacher-filtered-teacher-only-thinking.jsonl}
+export A4_DEV_TEACHER_DISTILLATION_PATH=${A4_DEV_TEACHER_DISTILLATION_PATH-$SCRATCH/mnlp_hw2/output/json/Better_Than_C-3PO-dev-mimo-v2-flash-Q4_K_M-llamacpp-teacher-filtered-teacher-only-thinking.jsonl}
+export A4_SKIP_MISSING_TEACHER_TARGETS=${A4_SKIP_MISSING_TEACHER_TARGETS:-1}
 export A4_TRAIN_ENABLE_THINKING=1
 export A4_INFERENCE_ENABLE_THINKING=1
 export A4_INFERENCE_MAX_NEW_TOKENS=256
@@ -145,6 +146,10 @@ export A4_EVAL_BATCH_SIZE=16
 export A4_GRADIENT_ACCUMULATION_STEPS=1
 
 # --- Run ---
+echo "[*] Train adapter name: $A4_ADAPTER_NAME"
+echo "[*] Teacher distillation path: ${A4_TEACHER_DISTILLATION_PATH:-<none>}"
+echo "[*] Dev teacher distillation path: ${A4_DEV_TEACHER_DISTILLATION_PATH:-<none>}"
+echo "[*] Skip missing teacher targets: $A4_SKIP_MISSING_TEACHER_TARGETS"
 nvidia-smi
 python - <<'PY'
 import torch
