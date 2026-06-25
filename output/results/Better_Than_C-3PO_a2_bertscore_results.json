@@ -1,0 +1,40 @@
+{
+    "Qwen3_Baseline": {
+        "BERTScore_F1": 85.31677722930908,
+        "BERTScore_Precision": 85.60206294059753,
+        "BERTScore_Recall": 85.1167619228363
+    },
+    "Qwen3_RAG": {
+        "BERTScore_F1": 90.98760485649109,
+        "BERTScore_Precision": 91.5255606174469,
+        "BERTScore_Recall": 90.54824709892273
+    },
+    "Qwen3_Oracle": {
+        "BERTScore_F1": 91.48285984992981,
+        "BERTScore_Precision": 92.01274514198303,
+        "BERTScore_Recall": 91.04974269866943
+    },
+    "SmolLM2_Baseline": {
+        "BERTScore_F1": 85.32538414001465,
+        "BERTScore_Precision": 85.51835417747498,
+        "BERTScore_Recall": 85.23683547973633
+    },
+    "SmolLM2_RAG": {
+        "BERTScore_F1": 89.56613540649414,
+        "BERTScore_Precision": 89.87470865249634,
+        "BERTScore_Recall": 89.36715126037598
+    },
+    "SmolLM2_Oracle": {
+        "BERTScore_F1": 89.80785608291626,
+        "BERTScore_Precision": 90.14431238174438,
+        "BERTScore_Recall": 89.58066701889038
+    },
+    "SmolLM2_FewShot": {
+        "BERTScore_F1": 89.64759707450867,
+        "BERTScore_Precision": 89.81020450592041,
+        "BERTScore_Recall": 89.59333300590515
+    },
+    "SmolLM2_Wikidata": {
+        "BERTScore_F1": 89.39579535722733
+    }
+}
