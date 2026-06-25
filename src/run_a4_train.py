@@ -734,34 +734,11 @@ def compact_chunk_summary(chunk, max_words=24):
 
 
 def make_no_answer_target(query, chunks):
-    if not TRAIN_ENABLE_THINKING:
-        return NO_ANSWER_TARGET
-    padded_chunks = list(chunks) + [""] * (3 - len(chunks))
-    doc_summaries = " ".join(
-        f"Doc {idx + 1}: {compact_chunk_summary(chunk)}"
-        for idx, chunk in enumerate(padded_chunks[:3])
-    )
-    return (
-        "<think>\n"
-        f"{doc_summaries} "
-        "I compare these three retrieved documents with the question instead of using outside knowledge. "
-        "The retrieved documents do not contain a supported statement that answers the question. "
-        "Because the answer is not grounded in the provided documents, I should abstain.\n"
-        "</think>\n\n"
-        f"{NO_ANSWER_TARGET}"
-    )
+    return NO_ANSWER_TARGET
 
 
 def make_gold_fallback_target(gold_answer):
-    gold_answer = str(gold_answer).strip()
-    if not TRAIN_ENABLE_THINKING:
-        return gold_answer
-    return (
-        "<think>\n"
-        f"The retrieved documents support this short answer, {gold_answer}.\n"
-        "</think>\n\n"
-        f"{gold_answer}"
-    )
+    return str(gold_answer).strip()
 
 
 def build_sft_examples(rows, rankings, split_name):
@@ -853,6 +830,8 @@ def build_sft_examples(rows, rankings, split_name):
         if do_augment and len(negatives) >= 3 and rng.random() < NO_ANSWER_AUG_PROB:
             negative_chunks = edge_reorder(negatives[:3])
             negative_target = split_negative_targets.get(q_id)
+            if not negative_target and not split_negative_targets:
+                negative_target = make_no_answer_target(query, negative_chunks)
             if negative_target:
                 add_example(query, negative_chunks, negative_target)
                 no_answer_added += 1

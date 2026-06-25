@@ -9,13 +9,15 @@
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=128G
 #SBATCH --time=00:30:00
-#SBATCH --output=/leonardo_scratch/large/userexternal/lzualdi0/mnlp_hw2/logs/%x-%j.out
-#SBATCH --error=/leonardo_scratch/large/userexternal/lzualdi0/mnlp_hw2/logs/%x-%j.err
+#SBATCH --output=logs/%x-%j.out
+#SBATCH --error=logs/%x-%j.err
 
 set -euo pipefail
 
 PROJECT_DIR=${PROJECT_DIR:-$HOME/mnlp_hw2}
 cd "$PROJECT_DIR"
+mkdir -p logs
+SCRATCH=${SCRATCH:?SCRATCH is not set}
 
 module purge
 module load profile/deeplrn gcc/12 cuda/12.2 nccl/2.22.3-1--gcc--12.2.0-cuda-12.2-spack0.22
@@ -52,8 +54,8 @@ TEACHER_REQUEST_TIMEOUT=${TEACHER_REQUEST_TIMEOUT:-120}
 TEACHER_PROGRESS_INTERVAL=${TEACHER_PROGRESS_INTERVAL:-1}
 TEACHER_MAX_ATTEMPTS=${TEACHER_MAX_ATTEMPTS:-1}
 OUTPUT_STEM=${OUTPUT_STEM:-Better_Than_C-3PO-${TEACHER_SPLIT}-mimo-v2-flash-${GGUF_QUANT}-llamacpp-teacher-docsummary-negatives}
-LOG_DIR=${LOG_DIR:-${SCRATCH:-$PROJECT_DIR}/mnlp_hw2/logs}
-TEACHER_OUTPUT_DIR=${TEACHER_OUTPUT_DIR:-${SCRATCH:-$PROJECT_DIR}/mnlp_hw2/output/json}
+LOG_DIR=${LOG_DIR:-$SCRATCH/mnlp_hw2/logs}
+TEACHER_OUTPUT_DIR=${TEACHER_OUTPUT_DIR:-$SCRATCH/mnlp_hw2/output/json}
 
 export HF_HOME=${HF_HOME:-$SCRATCH/hf_cache}
 export HUGGINGFACE_HUB_CACHE=${HUGGINGFACE_HUB_CACHE:-$SCRATCH/hf_cache/hub}

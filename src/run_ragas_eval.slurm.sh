@@ -13,11 +13,11 @@
 # ============================================================================
 
 #SBATCH --job-name=ragas_qwen25_32b
-#SBATCH --output=/leonardo_scratch/large/userexternal/lzualdi0/mnlp_hw2/logs/ragas_eval-%x-%j.out
-#SBATCH --error=/leonardo_scratch/large/userexternal/lzualdi0/mnlp_hw2/logs/ragas_eval-%x-%j.err
+#SBATCH --output=logs/ragas_eval-%x-%j.out
+#SBATCH --error=logs/ragas_eval-%x-%j.err
 #SBATCH -A IscrC_MNLP26
 #SBATCH -p boost_usr_prod
-#SBATCH --time=04:00:00
+#SBATCH --time=02:00:00
 #SBATCH -N 1
 #SBATCH --ntasks=1
 #SBATCH --ntasks-per-node=1
@@ -27,10 +27,11 @@
 set -euo pipefail
 
 PROJECT_DIR=${PROJECT_DIR:-$HOME/mnlp_hw2}
-SCRATCH_DIR=${SCRATCH:-/leonardo_scratch/large/userexternal/lzualdi0}
+cd "$PROJECT_DIR"
+SCRATCH_DIR=${SCRATCH:?SCRATCH is not set}
 LOG_DIR=$SCRATCH_DIR/mnlp_hw2/logs
 
-mkdir -p "$LOG_DIR"
+mkdir -p logs "$LOG_DIR"
 
 module load profile/deeplrn cuda/12.1
 source "$PROJECT_DIR/.venv/bin/activate"

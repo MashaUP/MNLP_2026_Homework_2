@@ -27,8 +27,8 @@
 # ============================================================================
 
 #SBATCH --job-name=a4_qwen3_1_7b_compare
-#SBATCH --output=/leonardo_scratch/large/userexternal/lzualdi0/mnlp_hw2/logs/a4_compare-%x-%j.out
-#SBATCH --error=/leonardo_scratch/large/userexternal/lzualdi0/mnlp_hw2/logs/a4_compare-%x-%j.err
+#SBATCH --output=logs/a4_compare-%x-%j.out
+#SBATCH --error=logs/a4_compare-%x-%j.err
 #SBATCH -A IscrC_MNLP26              # project account (saldo -b to check)
 #SBATCH -p boost_usr_prod            # booster partition (slide 24)
 #SBATCH --time=01:00:00
@@ -41,7 +41,8 @@
 set -euo pipefail
 
 PROJECT_DIR=${PROJECT_DIR:-$HOME/mnlp_hw2}
-mkdir -p "${SCRATCH:-/leonardo_scratch/large/userexternal/lzualdi0}/mnlp_hw2/logs"
+cd "$PROJECT_DIR"
+mkdir -p logs "${SCRATCH:?SCRATCH is not set}/mnlp_hw2/logs"
 
 setup_runtime_env() {
     module load profile/deeplrn cuda/12.1
@@ -121,14 +122,16 @@ export WANDB_MODE=offline
 
 # --- Compare/eval settings ---
 export A4_MAX_LENGTH=1024
-export A4_ADAPTER_NAME=qwen3-1.7b-rag-lora-teacher-only
-export A4_OUTPUT_SUFFIX=qwen3-1.7b-teacher-only
+export A4_ADAPTER_NAME=${A4_ADAPTER_NAME:-qwen3-1.7b-rag-lora-teacher-only}
+export A4_OUTPUT_SUFFIX=${A4_OUTPUT_SUFFIX:-qwen3-1.7b-teacher-only}
 export A4_NO_ANSWER_TARGET="Not present in the provided documents."
 export A4_INFERENCE_ENABLE_THINKING=1
 export A4_INFERENCE_MAX_NEW_TOKENS=256
 export A4_INFERENCE_BATCH_SIZE=64
 
 # --- Run ---
+echo "[*] Compare adapter name: $A4_ADAPTER_NAME"
+echo "[*] Compare output suffix: $A4_OUTPUT_SUFFIX"
 nvidia-smi
 python - <<'PY'
 import torch
