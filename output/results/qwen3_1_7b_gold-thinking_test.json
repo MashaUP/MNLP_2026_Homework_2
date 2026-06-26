@@ -1,0 +1,8 @@
+{
+    "EM": 44.9,
+    "subEM": 50.9,
+    "METEOR": 49.47268477847509,
+    "BERTScore_F1": 93.21013290584087,
+    "BERTScore_Precision": 93.50074952244759,
+    "BERTScore_Recall": 92.98615890443325
+}

@@ -1,22 +1,22 @@
 {
     "Qwen3_Baseline": {
         "BERTScore_F1": 85.31677722930908,
-        "BERTScore_Precision": 85.60206294059753,
+        "BERTScore_Precision": 85.60205698013306,
         "BERTScore_Recall": 85.1167619228363
     },
     "Qwen3_RAG": {
-        "BERTScore_F1": 90.98760485649109,
+        "BERTScore_F1": 90.98761081695557,
         "BERTScore_Precision": 91.5255606174469,
         "BERTScore_Recall": 90.54824709892273
     },
     "Qwen3_Oracle": {
-        "BERTScore_F1": 91.48285984992981,
+        "BERTScore_F1": 91.48286581039429,
         "BERTScore_Precision": 92.01274514198303,
-        "BERTScore_Recall": 91.04974269866943
+        "BERTScore_Recall": 91.04974865913391
     },
     "SmolLM2_Baseline": {
         "BERTScore_F1": 85.32538414001465,
-        "BERTScore_Precision": 85.51835417747498,
+        "BERTScore_Precision": 85.51836013793945,
         "BERTScore_Recall": 85.23683547973633
     },
     "SmolLM2_RAG": {
@@ -30,11 +30,11 @@
         "BERTScore_Recall": 89.58066701889038
     },
     "SmolLM2_FewShot": {
-        "BERTScore_F1": 89.64759707450867,
-        "BERTScore_Precision": 89.81020450592041,
-        "BERTScore_Recall": 89.59333300590515
+        "BERTScore_F1": 89.72368240356445,
+        "BERTScore_Precision": 90.3294563293457,
+        "BERTScore_Recall": 89.21528458595276
     },
     "SmolLM2_Wikidata": {
-        "BERTScore_F1": 89.39579535722733
+        "BERTScore_F1": 89.2645607560873
     }
 }
