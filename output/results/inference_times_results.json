@@ -5,5 +5,5 @@
     "SmolLM2_Baseline": 260.3142726421356,
     "SmolLM2_RAG": 664.9395442008972,
     "SmolLM2_Oracle": 460.7277636528015,
-    "SmolLM2_FewShot": 578.7612748146057
+    "SmolLM2_FewShot": 1558.4850566387177
 }
