@@ -41,6 +41,11 @@ LLAMA_N_GPU_LAYERS=${LLAMA_N_GPU_LAYERS:-999}
 LLAMA_PARALLEL=${LLAMA_PARALLEL:-1}
 LLAMA_BATCH=${LLAMA_BATCH:-512}
 LLAMA_UBATCH=${LLAMA_UBATCH:-128}
+
+# Teacher labels are generated in shards. By default, one Slurm node handles
+# one shard, starts its own local llama.cpp server, writes one JSONL shard, and
+# exits. Partial windows can be submitted/resumed by changing SHARD_START and
+# SHARDS_PER_JOB.
 TEACHER_NUM_SHARDS=${TEACHER_NUM_SHARDS:-${SLURM_JOB_NUM_NODES:-8}}
 TEACHER_INCLUDE_NO_ANSWER_PROB=${TEACHER_INCLUDE_NO_ANSWER_PROB:-0.25}
 TEACHER_SPLIT=${TEACHER_SPLIT:-train}
@@ -100,6 +105,8 @@ if [ "$SHARD_START" -lt 0 ] || [ "$SHARDS_PER_JOB" -lt 1 ] || [ "$SHARD_END" -ge
 fi
 
 if [ "$MERGE_SHARDS" = "auto" ]; then
+    # Merge only when this job covers the full shard set. Partial jobs leave
+    # shards in teacher_shards/ so they can be completed by later submissions.
     if [ "$SHARD_START" -eq 0 ] && [ "$SHARDS_PER_JOB" -eq "$TEACHER_NUM_SHARDS" ]; then
         MERGE_SHARDS=1
     else
@@ -158,6 +165,8 @@ run_shard() {
         exit 1
     fi
 
+    # Each shard talks to the llama.cpp server running on the same allocated
+    # node. The Python generator uses the OpenAI-compatible HTTP endpoint.
     "$LLAMA_SERVER_BIN" \
         --model "$GGUF_MODEL" \
         --host 127.0.0.1 \
@@ -184,6 +193,8 @@ run_shard() {
         extra_args+=(--limit "$TEACHER_LIMIT")
     fi
 
+    # Keep retry behavior conservative: invalid rows are left for future
+    # resumed jobs rather than looping for many attempts inside a short QoS.
     python -u "$PROJECT_DIR/src/generate_teacher_distillation.py" \
         --dataset "$PROJECT_DIR/data/hw2_dataset" \
         --split "$TEACHER_SPLIT" \

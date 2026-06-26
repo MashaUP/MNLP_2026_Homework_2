@@ -1,7 +1,6 @@
 #!/bin/bash
 # ============================================================================
 # SLURM script for [A4] LoRA fine-tuning on CINECA Leonardo (Booster)
-# Based on the NLP 2025 CINECA HPC guidelines (slides 20, 23-24, 28-29).
 #
 # ONE-TIME SETUP — run on a LOGIN node (login nodes HAVE internet,
 # compute nodes DO NOT):
@@ -122,22 +121,19 @@ export TRANSFORMERS_OFFLINE=1
 export WANDB_MODE=offline
 
 # --- CINECA training length: 2 epochs, validation every 0.1 epoch, early stopping ---
-export A4_MAX_STEPS=-1
 export A4_NUM_TRAIN_EPOCHS=2
 export A4_EVAL_FRACTION_OF_EPOCH=0.1
 export A4_EARLY_STOPPING_PATIENCE=3
-export A4_EARLY_STOPPING_THRESHOLD=0.0
 export A4_MAX_LENGTH=1024
-export A4_ADAPTER_NAME=${A4_ADAPTER_NAME:-qwen3-1.7b-rag-lora-teacher-only}
+# Selects the training recipe inside run_a4_train.py:
+#   gold          -> official short answers, no thinking
+#   gold-thinking -> official short answers, thinking mode, negative-only aug
+#   kd            -> MiMo/llama.cpp teacher labels only
+export A4_RUN_TYPE=${A4_RUN_TYPE:-kd}
 export A4_NO_ANSWER_TARGET="Not present in the provided documents."
-export A4_NO_ANSWER_AUG_PROB=${A4_NO_ANSWER_AUG_PROB:-0.25}
-export A4_GOLD_POSITION_AUG_PROB=${A4_GOLD_POSITION_AUG_PROB:-0.0}
-export A4_AUGMENT_DEV=0
+# This seed must match teacher generation so "Document 1/2/3" in teacher
+# reasoning refers to the same chunk positions used during KD training.
 export A4_TEACHER_LAYOUT_SEED=42
-export A4_TEACHER_DISTILLATION_PATH=${A4_TEACHER_DISTILLATION_PATH-$SCRATCH/mnlp_hw2/output/json/Better_Than_C-3PO-train-mimo-v2-flash-Q4_K_M-llamacpp-teacher-filtered-teacher-only-thinking.jsonl}
-export A4_DEV_TEACHER_DISTILLATION_PATH=${A4_DEV_TEACHER_DISTILLATION_PATH-$SCRATCH/mnlp_hw2/output/json/Better_Than_C-3PO-dev-mimo-v2-flash-Q4_K_M-llamacpp-teacher-filtered-teacher-only-thinking.jsonl}
-export A4_SKIP_MISSING_TEACHER_TARGETS=${A4_SKIP_MISSING_TEACHER_TARGETS:-1}
-export A4_TRAIN_ENABLE_THINKING=1
 export A4_INFERENCE_ENABLE_THINKING=1
 export A4_INFERENCE_MAX_NEW_TOKENS=256
 export A4_INFERENCE_BATCH_SIZE=128
@@ -146,10 +142,10 @@ export A4_EVAL_BATCH_SIZE=16
 export A4_GRADIENT_ACCUMULATION_STEPS=1
 
 # --- Run ---
-echo "[*] Train adapter name: $A4_ADAPTER_NAME"
-echo "[*] Teacher distillation path: ${A4_TEACHER_DISTILLATION_PATH:-<none>}"
-echo "[*] Dev teacher distillation path: ${A4_DEV_TEACHER_DISTILLATION_PATH:-<none>}"
-echo "[*] Skip missing teacher targets: $A4_SKIP_MISSING_TEACHER_TARGETS"
+echo "[*] Train run type: $A4_RUN_TYPE"
+echo "[*] Optional adapter override: ${A4_ADAPTER_NAME:-<none>}"
+echo "[*] Optional teacher path override: ${A4_TEACHER_DISTILLATION_PATH:-<none>}"
+echo "[*] Optional dev teacher path override: ${A4_DEV_TEACHER_DISTILLATION_PATH:-<none>}"
 nvidia-smi
 python - <<'PY'
 import torch

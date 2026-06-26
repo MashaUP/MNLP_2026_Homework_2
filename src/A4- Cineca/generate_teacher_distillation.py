@@ -119,6 +119,9 @@ def chunks_from_retriever_indices(candidates, ranked_indices, gold_chunk, gold_i
 
 def build_teacher_prompt(query, chunks, answer_is_present=True):
     chunks = list(chunks) + [""] * (3 - len(chunks))
+    # The teacher target has two fields because KD trains Qwen on both the
+    # reasoning trajectory and the final answer. The final answer must still
+    # contain the exact gold string so automatic metrics remain meaningful.
     presence_rule = (
         "- The answer is present in the information. Reasoning must show how to get from the retrieved documents to the answer. Answer must be conversational, contain the exact answer, and add one useful detail."
         if answer_is_present
@@ -276,6 +279,8 @@ def build_examples(rows, rankings, split_name, include_no_answer_prob, seed, lim
         raise SystemExit("[!] --shard-index must satisfy 0 <= shard_index < num_shards")
 
     for row_index, row in enumerate(rows):
+        # Sharding is deterministic by dataset row index. This lets multiple
+        # Slurm nodes generate disjoint JSONL files and safely resume/merge.
         if row_index % num_shards != shard_index:
             continue
         qid = str(row["query_id"])
@@ -299,6 +304,9 @@ def build_examples(rows, rankings, split_name, include_no_answer_prob, seed, lim
             [negatives[0], negatives[1], gold_chunk],
             [negatives[0], gold_chunk, negatives[1]],
         ]
+        # Match run_a4_train.py exactly: after edge_reorder(), the gold chunk
+        # appears in positions 1, 2, or 3 without breaking teacher references
+        # such as "Document 3 supports the answer".
         chunks = edge_reorder(rng.choice(layouts))
         examples.append(
             {
@@ -314,6 +322,8 @@ def build_examples(rows, rankings, split_name, include_no_answer_prob, seed, lim
         )
 
         if len(negatives) >= 3 and rng_global.random() < include_no_answer_prob:
+            # Negative-only examples intentionally remove the gold chunk. They
+            # teach the student to say the answer is absent when retrieval fails.
             no_answer_chunks = edge_reorder(negatives[:3])
             examples.append(
                 {

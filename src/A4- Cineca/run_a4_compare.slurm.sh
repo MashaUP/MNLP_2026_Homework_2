@@ -1,7 +1,6 @@
 #!/bin/bash
 # ============================================================================
 # SLURM script for [A4] LoRA fine-tuning on CINECA Leonardo (Booster)
-# Based on the NLP 2025 CINECA HPC guidelines (slides 20, 23-24, 28-29).
 #
 # ONE-TIME SETUP — run on a LOGIN node (login nodes HAVE internet,
 # compute nodes DO NOT):

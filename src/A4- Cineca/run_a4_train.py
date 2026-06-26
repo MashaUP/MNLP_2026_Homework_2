@@ -23,7 +23,48 @@ MODEL_METRIC_KEY_BASE = "Qwen3_1_7B_PreFineTune"
 MODEL_METRIC_KEY_FT = "Qwen3_1_7B_Finetuned"
 MODEL_LABEL_BASE = "Qwen3-1.7B Pre-Fine-Tune"
 MODEL_LABEL_FT = "Qwen3-1.7B Fine-Tuned"
-ADAPTER_NAME = os.environ.get("A4_ADAPTER_NAME", "qwen3-1.7b-rag-lora-robust")
+
+# One script trains the three A4 variants used in the report. The tag controls
+# the supervision source and whether Qwen's thinking template is enabled:
+# - gold: official short answer only, no thinking supervision.
+# - gold-thinking: official short answer with thinking mode enabled plus
+#   negative-only augmentation, but no teacher reasoning labels.
+# - kd: teacher-generated reasoning + final answer; rows missing teacher labels
+#   are skipped so the adapter is not silently trained as a gold-answer model.
+RUN_TYPE = os.environ.get("A4_RUN_TYPE", "kd").strip().lower().replace("_", "-")
+RUN_TYPE_CONFIGS = {
+    "gold": {
+        "adapter_name": "qwen3-1.7b-rag-lora",
+        "teacher_distillation_path": "",
+        "dev_teacher_distillation_path": "",
+        "skip_missing_teacher_targets": False,
+        "train_enable_thinking": False,
+        "no_answer_aug_prob": 0.0,
+    },
+    "gold-thinking": {
+        "adapter_name": "qwen3-1.7b-rag-lora-gold-thinking",
+        "teacher_distillation_path": "",
+        "dev_teacher_distillation_path": "",
+        "skip_missing_teacher_targets": False,
+        "train_enable_thinking": True,
+        "no_answer_aug_prob": 0.25,
+    },
+    "kd": {
+        "adapter_name": "qwen3-1.7b-rag-lora-teacher-only",
+        "teacher_distillation_path": None,
+        "dev_teacher_distillation_path": None,
+        "skip_missing_teacher_targets": True,
+        "train_enable_thinking": True,
+        "no_answer_aug_prob": 0.0,
+    },
+}
+if RUN_TYPE not in RUN_TYPE_CONFIGS:
+    raise SystemExit(
+        f"[!] Unknown A4_RUN_TYPE={RUN_TYPE!r}. Use one of: "
+        f"{', '.join(sorted(RUN_TYPE_CONFIGS))}."
+    )
+RUN_TYPE_CONFIG = RUN_TYPE_CONFIGS[RUN_TYPE]
+ADAPTER_NAME = os.environ.get("A4_ADAPTER_NAME", RUN_TYPE_CONFIG["adapter_name"])
 
 # Set random seeds
 random.seed(42)
@@ -138,21 +179,10 @@ class StatelessEarlyStoppingCallback(TrainerCallback):
             control.should_training_stop = True
         return control
 
-# Training length: 80 quick steps by default (reproduces saved results).
-# On CINECA you can afford a full pass: export A4_MAX_STEPS=500 in the SLURM
-# script (~1 epoch with effective batch size 16) and compare in the report.
-MAX_STEPS = int(os.environ.get("A4_MAX_STEPS", "80"))
 NUM_TRAIN_EPOCHS = float(os.environ.get("A4_NUM_TRAIN_EPOCHS", "2"))
 MAX_LENGTH = int(os.environ.get("A4_MAX_LENGTH", "1024"))
 NO_ANSWER_TARGET = os.environ.get("A4_NO_ANSWER_TARGET", "Not present in the provided documents.")
-NO_ANSWER_AUG_PROB = float(os.environ.get("A4_NO_ANSWER_AUG_PROB", "0.15"))
-GOLD_POSITION_AUG_PROB = float(os.environ.get("A4_GOLD_POSITION_AUG_PROB", "0.50"))
-AUGMENT_DEV = os.environ.get("A4_AUGMENT_DEV", "0") == "1"
 TEACHER_LAYOUT_SEED = int(os.environ.get("A4_TEACHER_LAYOUT_SEED", "42"))
-teacher_distillation_path = os.environ.get("A4_TEACHER_DISTILLATION_PATH", "").strip()
-dev_teacher_distillation_path = os.environ.get("A4_DEV_TEACHER_DISTILLATION_PATH", "").strip()
-SKIP_MISSING_TEACHER_TARGETS = os.environ.get("A4_SKIP_MISSING_TEACHER_TARGETS", "1") == "1"
-TRAIN_ENABLE_THINKING = os.environ.get("A4_TRAIN_ENABLE_THINKING", "0") == "1"
 INFERENCE_ENABLE_THINKING = os.environ.get("A4_INFERENCE_ENABLE_THINKING", "0") == "1"
 INFERENCE_MAX_NEW_TOKENS = int(
     os.environ.get("A4_INFERENCE_MAX_NEW_TOKENS", "256" if INFERENCE_ENABLE_THINKING else "50")
@@ -163,7 +193,6 @@ EVAL_BATCH_SIZE = int(os.environ.get("A4_EVAL_BATCH_SIZE", str(TRAIN_BATCH_SIZE)
 GRADIENT_ACCUMULATION_STEPS = int(os.environ.get("A4_GRADIENT_ACCUMULATION_STEPS", "2"))
 EVAL_FRACTION_OF_EPOCH = float(os.environ.get("A4_EVAL_FRACTION_OF_EPOCH", "0.1"))
 EARLY_STOPPING_PATIENCE = int(os.environ.get("A4_EARLY_STOPPING_PATIENCE", "3"))
-EARLY_STOPPING_THRESHOLD = float(os.environ.get("A4_EARLY_STOPPING_THRESHOLD", "0.0"))
 
 # Paths and Config
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -172,7 +201,7 @@ data_dir = os.path.join(root_dir, "data")
 save_path = os.path.normpath(os.path.join(data_dir, "hw2_dataset"))
 output_dir = os.path.join(root_dir, "output")
 models_dir = os.path.join(output_dir, "models")
-training_checkpoints_dir = os.path.join(models_dir, f"{MODEL_SLUG}-training-checkpoints")
+training_checkpoints_dir = os.path.join(models_dir, f"{MODEL_SLUG}-training-checkpoints-{ADAPTER_NAME}")
 json_dir = os.path.join(output_dir, "json")
 results_dir = os.path.join(output_dir, "results")
 group_name = "Better_Than_C-3PO"
@@ -191,6 +220,42 @@ retriever_model_path = os.environ.get(
 )
 retriever_batch_size = int(os.environ.get("A4_RETRIEVER_BATCH_SIZE", "1024"))
 retriever_max_length = int(os.environ.get("A4_RETRIEVER_MAX_LENGTH", "256"))
+
+# Teacher labels are large, so on CINECA they live on SCRATCH. For local runs
+# without SCRATCH, fall back to the project output/json directory.
+scratch_dir = os.environ.get("SCRATCH")
+teacher_json_dir = os.path.join(scratch_dir, "mnlp_hw2", "output", "json") if scratch_dir else json_dir
+kd_train_teacher_path = os.path.join(
+    teacher_json_dir,
+    "Better_Than_C-3PO-train-mimo-v2-flash-Q4_K_M-llamacpp-teacher-filtered-teacher-only-thinking.jsonl",
+)
+kd_dev_teacher_path = os.path.join(
+    teacher_json_dir,
+    "Better_Than_C-3PO-dev-mimo-v2-flash-Q4_K_M-llamacpp-teacher-filtered-teacher-only-thinking.jsonl",
+)
+
+teacher_distillation_path = RUN_TYPE_CONFIG["teacher_distillation_path"]
+dev_teacher_distillation_path = RUN_TYPE_CONFIG["dev_teacher_distillation_path"]
+# None means "use the canonical KD teacher files"; empty string means "no
+# teacher file", which is what the gold and gold-thinking baselines need.
+if teacher_distillation_path is None:
+    teacher_distillation_path = kd_train_teacher_path
+if dev_teacher_distillation_path is None:
+    dev_teacher_distillation_path = kd_dev_teacher_path
+teacher_distillation_path = os.environ.get("A4_TEACHER_DISTILLATION_PATH", teacher_distillation_path).strip()
+dev_teacher_distillation_path = os.environ.get("A4_DEV_TEACHER_DISTILLATION_PATH", dev_teacher_distillation_path).strip()
+SKIP_MISSING_TEACHER_TARGETS = RUN_TYPE_CONFIG["skip_missing_teacher_targets"]
+TRAIN_ENABLE_THINKING = RUN_TYPE_CONFIG["train_enable_thinking"]
+NO_ANSWER_AUG_PROB = RUN_TYPE_CONFIG["no_answer_aug_prob"]
+
+print(f"[*] Train run type: {RUN_TYPE}")
+print(f"[*] Adapter name: {ADAPTER_NAME}")
+print(f"[*] Teacher distillation path: {teacher_distillation_path or '<none>'}")
+print(f"[*] Dev teacher distillation path: {dev_teacher_distillation_path or '<none>'}")
+print(f"[*] Skip missing teacher targets: {SKIP_MISSING_TEACHER_TARGETS}")
+print(f"[*] Train thinking enabled: {TRAIN_ENABLE_THINKING}")
+print(f"[*] No-answer augmentation probability: {NO_ANSWER_AUG_PROB}")
+print(f"[*] Gold chunk position is varied deterministically with layout seed: {TEACHER_LAYOUT_SEED}")
 
 def progress_bar(iterable, desc, unit):
     return tqdm(
@@ -456,7 +521,7 @@ print(
     f"device={device}, device_count={torch.cuda.device_count()}",
     flush=True
 )
-if device != "cuda" and os.environ.get("A4_ALLOW_CPU", "0") != "1":
+if device != "cuda":
     raise SystemExit(
         "[PREFLIGHT FAILED] CUDA is not available to PyTorch, so this job would run on CPU.\n"
         "Fix the CINECA virtualenv before submitting again:\n"
@@ -770,9 +835,8 @@ def build_sft_examples(rows, rankings, split_name):
         )
         examples.append({"prompt": prompt_text, "full_text": full_text})
 
-    do_augment = split_name == "train" or AUGMENT_DEV
+    do_augment = split_name == "train"
     no_answer_added = 0
-    position_aug_added = 0
 
     for row in rows:
         query = row['query']
@@ -784,6 +848,9 @@ def build_sft_examples(rows, rankings, split_name):
             if target_answer is None:
                 missing_teacher_targets += 1
                 if SKIP_MISSING_TEACHER_TARGETS:
+                    # KD should only use teacher-produced targets. Gold runs
+                    # set SKIP_MISSING_TEACHER_TARGETS=False and use the
+                    # official short answer as the intended target.
                     skipped_missing_teacher_targets += 1
                     continue
                 target_answer = make_gold_fallback_target(get_ground_truth_string(row))
@@ -791,7 +858,7 @@ def build_sft_examples(rows, rankings, split_name):
             if SKIP_MISSING_TEACHER_TARGETS:
                 raise SystemExit(
                     f"[!] No {split_name} teacher targets loaded and "
-                    "A4_SKIP_MISSING_TEACHER_TARGETS=1. Generate/filter teacher labels first."
+                    "the selected run type requires teacher labels. Generate/filter them first."
                 )
             target_answer = make_gold_fallback_target(get_ground_truth_string(row))
 
@@ -822,12 +889,10 @@ def build_sft_examples(rows, rankings, split_name):
         base_layout = gold_position_layouts[rng.randrange(len(gold_position_layouts))]
         add_example(query, edge_reorder(base_layout), target_answer)
 
-        if do_augment and rng.random() < GOLD_POSITION_AUG_PROB:
-            other_layouts = [layout for layout in gold_position_layouts if layout != base_layout]
-            add_example(query, edge_reorder(other_layouts[rng.randrange(len(other_layouts))]), target_answer)
-            position_aug_added += 1
-
         if do_augment and len(negatives) >= 3 and rng.random() < NO_ANSWER_AUG_PROB:
+            # Negative-only prompts teach the model to refuse when retrieved
+            # chunks do not contain support. KD can use a teacher no-answer
+            # target; gold-thinking falls back to the fixed refusal phrase.
             negative_chunks = edge_reorder(negatives[:3])
             negative_target = split_negative_targets.get(q_id)
             if not negative_target and not split_negative_targets:
@@ -845,7 +910,7 @@ def build_sft_examples(rows, rankings, split_name):
 
     print(
         f"[*] Built {len(examples)} {split_name} SFT examples "
-        f"(position_aug={position_aug_added}, no_answer_aug={no_answer_added})."
+        f"(no_answer_aug={no_answer_added})."
     )
     if missing_teacher_targets:
         if SKIP_MISSING_TEACHER_TARGETS:
@@ -870,6 +935,8 @@ def tokenize_function(example):
     input_ids = tokenized_full["input_ids"]
     labels = input_ids.copy()
     
+    # Mask the prompt tokens. The loss is computed only on the assistant
+    # continuation: gold answer for gold runs, or <think> + final answer for KD.
     prompt_len = len(tokenized_prompt["input_ids"])
     for i in range(min(prompt_len, len(labels))):
         labels[i] = -100
@@ -891,7 +958,7 @@ steps_per_epoch = max(
 )
 eval_save_steps = max(1, int(round(steps_per_epoch * EVAL_FRACTION_OF_EPOCH)))
 print(
-    f"[*] Training schedule: epochs={NUM_TRAIN_EPOCHS}, max_steps={MAX_STEPS}, "
+    f"[*] Training schedule: epochs={NUM_TRAIN_EPOCHS}, "
     f"steps_per_epoch~{steps_per_epoch}, eval/save every {eval_save_steps} steps "
     f"({EVAL_FRACTION_OF_EPOCH:.2f} epoch), early_stopping_patience={EARLY_STOPPING_PATIENCE}.",
     flush=True
@@ -923,7 +990,7 @@ training_args = TrainingArguments(
     gradient_accumulation_steps=GRADIENT_ACCUMULATION_STEPS,
     learning_rate=2e-4,
     logging_steps=10,
-    max_steps=MAX_STEPS,
+    max_steps=-1,
     num_train_epochs=NUM_TRAIN_EPOCHS,
     bf16=True,
     fp16=False,
@@ -948,12 +1015,11 @@ trainer = Trainer(
     callbacks=[
         StatelessEarlyStoppingCallback(
             patience=EARLY_STOPPING_PATIENCE,
-            threshold=EARLY_STOPPING_THRESHOLD,
         )
     ],
 )
 
-print(f"[*] Training PEFT Adapter ({NUM_TRAIN_EPOCHS} epochs, max_steps={MAX_STEPS}, max_length={MAX_LENGTH})...")
+print(f"[*] Training PEFT Adapter ({NUM_TRAIN_EPOCHS} epochs, max_length={MAX_LENGTH})...")
 last_checkpoint = get_last_checkpoint(training_checkpoints_dir) if os.path.isdir(training_checkpoints_dir) else None
 if last_checkpoint:
     print(f"[*] Resuming training from checkpoint: {last_checkpoint}")
