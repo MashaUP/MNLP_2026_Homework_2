@@ -263,3 +263,13 @@ subEM: standard 53.33% -> enriched 53.33% (+0.00)
 METEOR: standard 33.72% -> enriched 40.85% (+7.13)
 ============================================
 
+=== [A1] FEW-SHOT vs ZERO-SHOT (SmolLM2, same cleaning, multi-ref golds) ===
+Zero-Shot -> EM: 19.05% | subEM: 28.30% | METEOR: 28.86%
+Few-Shot  -> EM: 18.95% | subEM: 24.85% | METEOR: 25.91%
+============================================
+
+=== [A1] FEW-SHOT vs ZERO-SHOT (SmolLM2, same cleaning, multi-ref golds) ===
+Zero-Shot -> EM: 19.05% | subEM: 28.30% | METEOR: 28.86%
+Few-Shot  -> EM: 19.40% | subEM: 27.10% | METEOR: 27.44%
+============================================
+
