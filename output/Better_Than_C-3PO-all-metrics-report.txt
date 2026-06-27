@@ -1,45 +1,12 @@
 === [B1] SMALL LM INFERENCE TIMES ===
-Qwen3 Baseline:   604.22 seconds
-Qwen3 RAG:        754.97 seconds
-Qwen3 Oracle:     376.28 seconds
+Qwen3 Baseline:   290.93 seconds
+Qwen3 RAG:        686.03 seconds
+Qwen3 Oracle:     516.03 seconds
 -----------------------------------
-SmolLM2 Baseline: 427.86 seconds
-SmolLM2 RAG:      552.90 seconds
-SmolLM2 Oracle:   285.57 seconds
+SmolLM2 Baseline: 604.34 seconds
+SmolLM2 RAG:      816.28 seconds
+SmolLM2 Oracle:   337.24 seconds
 =====================================
-
-=== [B2] AUTOMATIC EVALUATION METRICS ===
-
-[Qwen3_Baseline]
-Exact Match (EM) : 0.70%
-sub-Exact Match  : 3.30%
-METEOR Score     : 5.30%
-
-[Qwen3_RAG]
-Exact Match (EM) : 26.25%
-sub-Exact Match  : 33.70%
-METEOR Score     : 34.67%
-
-[Qwen3_Oracle]
-Exact Match (EM) : 29.40%
-sub-Exact Match  : 37.80%
-METEOR Score     : 38.51%
-
-[SmolLM2_Baseline]
-Exact Match (EM) : 0.65%
-sub-Exact Match  : 5.00%
-METEOR Score     : 6.69%
-
-[SmolLM2_RAG]
-Exact Match (EM) : 19.05%
-sub-Exact Match  : 28.30%
-METEOR Score     : 28.85%
-
-[SmolLM2_Oracle]
-Exact Match (EM) : 20.70%
-sub-Exact Match  : 30.15%
-METEOR Score     : 30.49%
-=========================================
 
 === [B2] AUTOMATIC EVALUATION METRICS ===
 
@@ -76,10 +43,10 @@ METEOR Score     : 30.49%
 
 === [B2] COHEN'S KAPPA AGREEMENT ===
 Inter-Annotator Agreement (Human vs Human): 0.7998
-Human-LLM Agreement (Avg Human vs LLM)    : 0.2716
+Human-LLM Agreement (Avg Human vs LLM)    : 0.2919
 ========================================
 
-=== [A1] FEW-SHOT vs ZERO-SHOT (SmolLM2, same cleaning) ===
+=== [A1] FEW-SHOT vs ZERO-SHOT (SmolLM2, same cleaning, multi-ref golds) ===
 Zero-Shot -> EM: 19.05% | subEM: 28.30% | METEOR: 28.86%
 Few-Shot  -> EM: 19.40% | subEM: 27.10% | METEOR: 27.44%
 ============================================
@@ -134,123 +101,9 @@ Total 'Yes': 96 | Total 'No': 104
 Human-LLM(B) Agreement (Avg Human vs LLM B): 0.3214
 ==================================
 
-=== [A2] BALANCED FAITHFULNESS DETECTION ===
-Faithful Answers: 0.00% (0/200)
-============================================
-
-=== [A3] WIKIDATA ENRICHED RAG (SmolLM2) ===
-Exact Match (EM) : 18.80%
-sub-Exact Match  : 27.95%
-METEOR Score     : 28.69%
-BERTScore F1     : 89.40%
-============================================
-
-=== [B1] SMALL LM INFERENCE TIMES ===
-Qwen3 Baseline:   570.75 seconds
-Qwen3 RAG:        604.46 seconds
-Qwen3 Oracle:     359.12 seconds
------------------------------------
-SmolLM2 Baseline: 260.31 seconds
-SmolLM2 RAG:      664.94 seconds
-SmolLM2 Oracle:   460.73 seconds
-=====================================
-
-=== [B2] AUTOMATIC EVALUATION METRICS ===
-
-[Qwen3_Baseline]
-Exact Match (EM) : 0.70%
-sub-Exact Match  : 3.30%
-METEOR Score     : 5.30%
-
-[Qwen3_RAG]
-Exact Match (EM) : 26.25%
-sub-Exact Match  : 33.70%
-METEOR Score     : 34.67%
-
-[Qwen3_Oracle]
-Exact Match (EM) : 29.40%
-sub-Exact Match  : 37.80%
-METEOR Score     : 38.51%
-
-[SmolLM2_Baseline]
-Exact Match (EM) : 0.65%
-sub-Exact Match  : 5.00%
-METEOR Score     : 6.69%
-
-[SmolLM2_RAG]
-Exact Match (EM) : 19.05%
-sub-Exact Match  : 28.30%
-METEOR Score     : 28.85%
-
-[SmolLM2_Oracle]
-Exact Match (EM) : 20.70%
-sub-Exact Match  : 30.15%
-METEOR Score     : 30.49%
-=========================================
-
-=== [B2] COHEN'S KAPPA AGREEMENT ===
-Inter-Annotator Agreement (Human vs Human): 0.7998
-Human-LLM Agreement (Avg Human vs LLM)    : 0.2716
-========================================
-
-=== [A1] FEW-SHOT vs ZERO-SHOT (SmolLM2, same cleaning, multi-ref golds) ===
-Zero-Shot -> EM: 18.50% | subEM: 26.20% | METEOR: 27.17%
-Few-Shot  -> EM: 19.20% | subEM: 22.95% | METEOR: 23.46%
-============================================
-
-=== [A2] ALTERNATIVE METRICS (BERTScore) ===
-
-[Qwen3_Baseline]
-BERTScore F1        : 85.32%
-BERTScore Precision : 85.60%
-BERTScore Recall    : 85.12%
-
-[Qwen3_RAG]
-BERTScore F1        : 90.99%
-BERTScore Precision : 91.53%
-BERTScore Recall    : 90.55%
-
-[Qwen3_Oracle]
-BERTScore F1        : 91.48%
-BERTScore Precision : 92.01%
-BERTScore Recall    : 91.05%
-
-[SmolLM2_Baseline]
-BERTScore F1        : 85.33%
-BERTScore Precision : 85.52%
-BERTScore Recall    : 85.24%
-
-[SmolLM2_RAG]
-BERTScore F1        : 89.57%
-BERTScore Precision : 89.87%
-BERTScore Recall    : 89.37%
-
-[SmolLM2_Oracle]
-BERTScore F1        : 89.81%
-BERTScore Precision : 90.14%
-BERTScore Recall    : 89.58%
-
-[SmolLM2_FewShot]
-BERTScore F1        : 89.72%
-BERTScore Precision : 90.33%
-BERTScore Recall    : 89.22%
-============================================
-
-=== [A2] ALTERNATIVE JUDGE (ENCODER-BASED) ===
-Model used as Judge B: RewardBert (qa_metrics, encoder-based, threshold 0.5)
-Total 'Yes': 93 | Total 'No': 107
-Human-Judge(B) Agreement (Avg Human vs Judge B): 0.2868
+=== [A2] FAITHFULNESS (hybrid) ===
+Faithful: 97.0% (194/200); lexical=188, judge=12
 ==================================
-
-=== [A2] ALTERNATIVE LLM JUDGE ===
-Model used as Judge B: Qwen/Qwen2.5-3B-Instruct
-Total 'Yes': 96 | Total 'No': 104
-Human-LLM(B) Agreement (Avg Human vs LLM B): 0.3214
-==================================
-
-=== [A2] BALANCED FAITHFULNESS DETECTION ===
-Faithful Answers: 0.00% (0/200)
-============================================
 
 === [A3] WIKIDATA ENRICHED RAG (SmolLM2, multi-ref) ===
 Exact Match (EM) : 18.30%
@@ -261,15 +114,5 @@ BERTScore F1     : 89.26%
 EM: standard 40.00% -> enriched 46.67% (+6.67)
 subEM: standard 53.33% -> enriched 53.33% (+0.00)
 METEOR: standard 33.72% -> enriched 40.85% (+7.13)
-============================================
-
-=== [A1] FEW-SHOT vs ZERO-SHOT (SmolLM2, same cleaning, multi-ref golds) ===
-Zero-Shot -> EM: 19.05% | subEM: 28.30% | METEOR: 28.86%
-Few-Shot  -> EM: 18.95% | subEM: 24.85% | METEOR: 25.91%
-============================================
-
-=== [A1] FEW-SHOT vs ZERO-SHOT (SmolLM2, same cleaning, multi-ref golds) ===
-Zero-Shot -> EM: 19.05% | subEM: 28.30% | METEOR: 28.86%
-Few-Shot  -> EM: 19.40% | subEM: 27.10% | METEOR: 27.44%
 ============================================
 

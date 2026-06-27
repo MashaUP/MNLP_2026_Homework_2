@@ -1,6 +1,6 @@
 {
     "Inter_Annotator_Agreement": 0.7997892518440464,
-    "Human1_LLM_Agreement": 0.25553319919517103,
-    "Human2_LLM_Agreement": 0.28757776439895644,
-    "Avg_Human_LLM_Agreement": 0.27155548179706374
+    "Human1_LLM_Agreement": 0.3110647181628392,
+    "Human2_LLM_Agreement": 0.27269002253636554,
+    "Avg_Human_LLM_Agreement": 0.29187737034960237
 }

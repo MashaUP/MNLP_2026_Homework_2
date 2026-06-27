@@ -1,9 +1,9 @@
 {
-    "Qwen3_Baseline": 570.7544000148773,
-    "Qwen3_RAG": 604.458324432373,
-    "Qwen3_Oracle": 359.1215398311615,
-    "SmolLM2_Baseline": 260.3142726421356,
-    "SmolLM2_RAG": 664.9395442008972,
-    "SmolLM2_Oracle": 460.7277636528015,
-    "SmolLM2_FewShot": 1558.4850566387177
+    "Qwen3_Baseline": 290.92860889434814,
+    "Qwen3_RAG": 686.0259373188019,
+    "Qwen3_Oracle": 516.0278716087341,
+    "SmolLM2_Baseline": 604.3400514125824,
+    "SmolLM2_RAG": 816.2806587219238,
+    "SmolLM2_Oracle": 337.2358407974243,
+    "SmolLM2_FewShot": 1057.001116514206
 }

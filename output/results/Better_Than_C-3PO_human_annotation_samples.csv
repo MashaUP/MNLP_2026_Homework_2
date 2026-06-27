@@ -52,7 +52,7 @@ Information:
 3. Downtown Providence, the capital and most populous city in Rhode Island
 
 Question: number of cities and towns in rhode island
-Answer:",31,1,1.0,1
+Answer:",31,0,1.0,1
 DQdl66TwNTjY,who won the australian men's open final,Roger Federer,"[14, 0, 4]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -79,7 +79,7 @@ Information:
 3. Ovarian follicles are the basic units of female reproductive biology. Each of them contains a single oocyte (immature ovum or egg cell). These structures are periodically initiated to grow and develop, culminating in ovulation of usually a single competent oocyte in humans. They also consist of granulosa cells and theca of follicle.
 
 Question: the release of an egg cell is called
-Answer:",ovum,1,1.0,1
+Answer:",ovum,0,1.0,1
 QZlNgFnttFmM,who plays dr shepherd on grey's anatomy,Patrick Dempsey,"[12, 0, 48]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -206,7 +206,7 @@ Information:
 3. Copy a directory, including all its files and subdirectories, to another directory:
 
 Question: unix command to copy a folder from one location to another
-Answer:",unix command to copy a folder from one location to another,1,1.0,1
+Answer:",unix command to copy a folder from one location to another,0,1.0,1
 dz2xoF31xGSI,who founded the mormon faith in new york,Joseph Smith,"[0, 3, 1]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -260,7 +260,7 @@ Information:
 3. The Inca customarily divided conquered lands into three more-or-less equal parts. One part was for the emperor (the Sapa Inca), one part for the religious establishment, and one part for the communities of farmers themselves. In the 1400s, the Sacred Valley became an area of royal estates and country homes. Once a royal estate was created by an emperor it continued to be owned by descendants of the emperor after his death. The estate of the emperor Yawar Waqaq (ca. 1380 CE) was located at Paullu and Lamay (a few kilometers downstream from Pisac); Huchuy Qosqo, the estate of the emperor Viracocha Inca (c. 1410-1438), overlooks the Sacred Valley; the estate of Pachacuti (1438-1471 CE) was at Pisac; and the sparse ruins of Quispiguanca. the estate of the emperor Huayna Capac (1493-1527 CE), are in the town of Urubamba. Most archaeologists believe that Machu Picchu was built as an estate for Pachacuti.
 
 Question: what is the altitude of the sacred valley
-Answer:","2,050 metres (6,730 ft) at the Urubamba River.",1,1.0,0
+Answer:","2,050 metres (6,730 ft) at the Urubamba River.",0,1.0,0
 Ymego50sSHWX,when did they add ain't to the dictionary,1961,"[17, 0, 6]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -278,7 +278,7 @@ Information:
 3. Beginning in 2003, MLB has implemented a new rule to give the team from the league that wins the All-Star Game with the best regular season record a slightly greater advantage. In order to spread out the Division Series games for broadcast purposes, the two ALDS series follow one of two off-day schedules. Starting in 2007, after consulting the MLBPA, MLB has decided to allow the team with the best record in the league that wins the All-Star Game to choose whether to use the seven-day schedule (1-2-off-3-4-off-5) or the eight-day schedule (1-off-2-off-3-4-off-5). The team only gets to choose the schedule; the opponent is still determined by win-loss records.
 
 Question: who has home field advantage in the alds
-Answer:",ALDS home field advantage goes to the team with the better regular season record (or head-to-head record if there is a tie between two or more teams).,0,1.0,1
+Answer:",ALDS home field advantage goes to the team with the better regular season record (or head-to-head record if there is a tie between two or more teams).,1,1.0,1
 Yyw1ikSgpDVB,where is the diamond cutting industry located in india,Surat,"[2, 1, 0]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -476,7 +476,7 @@ Information:
 3. The traditional view is that the Gospel of Luke and Acts were written by the physician Luke, a companion of Paul.   Many scholars believe him to be a Gentile Christian, though some scholars think Luke was a Hellenic Jew.  This Luke is mentioned in Paul's Epistle to Philemon (v.24), and in two other epistles which are traditionally ascribed to Paul (Colossians 4:14 and 2 Timothy 4:11).
 
 Question: who is the author of the book of luke in the bible
-Answer:",Luke,1,1.0,1
+Answer:",Luke,0,1.0,1
 lSnJJLLnVomC,what fraction of the british population was killed by the black death,40–60%,"[5, 35, 0]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -494,7 +494,7 @@ Information:
 3. The Speaker is responsible for ensuring that the House passes legislation supported by the majority party. In pursuing this goal, the Speaker may use their power to determine when each bill reaches the floor. They also chair the majority party's steering committee in the House. While the Speaker is the functioning head of the House majority party, the same is not true of the President pro tempore of the Senate, whose office is primarily ceremonial and honorary.
 
 Question: who is the speaker of the house in the house of representatives
-Answer:",Paul Ryan,0,1.0,1
+Answer:",Paul Ryan,1,1.0,1
 s0qUkNuXoOaM,what is the meaning of divergent in the movie,equal attributes of multiple factions,"[0, 13, 12]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -594,7 +594,7 @@ Information:
 3. The most expensive film made up to that point with a budget of $55 million, Superman was released in December 1978 to critical and financial success; its worldwide box-office earnings of $300 million made it the second-highest-grossing release of the year. Reviewers particularly praised Reeve's performance. It was nominated for three Academy Awards, including Best Film Editing, Best Music (Original Score), and Best Sound Mixing, and received a Special Achievement Academy Award for Visual Effects. Groundbreaking in its use of special effects and science fiction/fantasy storytelling, the film's legacy presaged the mainstream popularity of Hollywood's superhero film franchises.
 
 Question: when did the first superman movie come out
-Answer:",June 1978,1,1.0,1
+Answer:",June 1978,0,1.0,1
 dVVJmZgD98IB,how big is a sheet of printer paper,8.5 by 11.0 inches (215.9 by 279.4 mm),"[3, 0, 2]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -621,7 +621,7 @@ Information:
 3. ""Anything but Mine"" is a song written by Scooter Carusoe and recorded by American country music artist Kenny Chesney. It was released in January 2005 as the fifth single from his 2004 album When the Sun Goes Down. The song reached number one on the U.S. Billboard Hot Country Songs in April 2005.
 
 Question: where was kenny chesney anything but mine filmed
-Answer:","Myrtle Beach, South Carolina",1,1.0,1
+Answer:","Myrtle Beach, South Carolina",0,1.0,1
 Ybn1hv1kyIJa,what is coreldraw for what purpose we use this software,a vector graphics editor developed and marketed by Corel Corporationto edit two-dimensional images such as logos and posters,"[0, 4, 1]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -630,7 +630,7 @@ Information:
 3. In 1987, Corel engineers Michel Bouillon and Pat Beirne undertook to develop a vector-based illustration program to bundle with their desktop publishing systems. That program, CorelDraw, was initially released in 1989. CorelDraw 1.x and 2.x ran under Windows 2.x and 3.0. CorelDraw 3.0 came into its own with Microsoft's release of Windows 3.1. The inclusion of TrueType in Windows 3.1 transformed CorelDraw into a serious illustration program capable of using system-installed outline fonts without requiring third-party software such as Adobe Type Manager; paired with a photo-editing program (Corel Photo-Paint), a font manager and several other pieces of software, it was also part of the first all-in-one graphics suite.
 
 Question: what is coreldraw for what purpose we use this software
-Answer:",CorelDraw is used for vector graphics editing.,0,1.0,1
+Answer:",CorelDraw is used for vector graphics editing.,1,1.0,1
 UbDTMMUKavcG,when was texas annexed to the united states,"December 29, 1845","[0, 5, 4]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -648,7 +648,7 @@ Information:
 3. The design of the Eiffel Tower was originated by Maurice Koechlin and Emile Nouguier, who had discussed ideas for a centrepiece for the 1889 Exposition Universelle. In May 1884 Koechlin, working at his home, made an outline drawing of their scheme, described by him as ""a great pylon, consisting of four lattice girders standing apart at the base and coming together at the top, joined together by metal trusses at regular intervals"". Initially Eiffel showed little enthusiasm, although he did sanction further study of the project, and the two engineers then asked Stephen Sauvestre to add architectural embellishments. Sauvestre added the decorative arches to the base, a glass pavilion to the first level and the cupola at the top. The enhanced idea gained Eiffel's support for the project, and he bought the rights to the patent on the design which Koechlin, Nougier, and Sauvestre had taken out. The design was exhibited at the Exhibition of Decorative Arts in the autumn of 1884, and on 30 March 1885 Eiffel read a paper on the project to the Société des Ingénieurs Civils. After discussing the technical problems and emphasising the practical uses of the tower, he finished his talk by saying that the tower would symbolise
 
 Question: who was in charge of building the eiffel tower
-Answer:",Eiffel,1,1.0,1
+Answer:",Eiffel,0,1.0,1
 IgINwB612YkS,what is the ribbon colour of vir chakra,half dark blue and half orange-saffron,"[2, 0, 4]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -711,7 +711,7 @@ Information:
 3. In 1987, Grimes voiced Pinocchio in the dark animated film Pinocchio and the Emperor of the Night. In 1988, he appeared with Dwayne Hickman, Connie Stevens, and her daughter Tricia Leigh Fisher in the TV movie Bring Me the Head of Dobie Gillis; Grimes, Hickman, Stevens, and Fisher also appeared on the All-Star Super Password Special with Bert Convy. He had also guest starred on the NBC sitcom Wings. He is also known for his 1987 recurring role on Who's the Boss as Alyssa Milano's character's love-interest, Chad McCann and his regular appearances in the 1994–2000 series Party of Five as Will McCorkle.
 
 Question: who plays the voice of steve on american dad
-Answer:",Scott Richard Grimes.,0,0.0,0
+Answer:",Scott Richard Grimes.,1,0.0,0
 PDa42heUGNZn,who sang the original song the sound of silence,Simon & Garfunkel,"[0, 2, 24]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -738,7 +738,7 @@ Information:
 3. In many football games, the play clock is managed by the back judge who is positioned behind the defense and faces the quarterback. When the play clock counts down to 5 seconds remaining, some back judges will raise their arm over their head to warn the quarterback, and rotate their arm downward to their leg, counting down the final seconds. A penalty flag for delay is thrown afterward. The infraction typically results in a five-yard penalty.
 
 Question: when does the playclock start in the nfl
-Answer:",40 seconds,1,0.0,0
+Answer:",40 seconds,0,0.0,0
 rliJogqoAxj7,the super cyclone which slammed orissa in 1999 was with an approximate wind speed of,260 km/h (160 mph),"[0, 4, 1]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -774,7 +774,7 @@ Information:
 3. Jesus wept.
 
 Question: where is it written in the bible jesus wept
-Answer:","John, chapter 11, verse 35.",0,1.0,1
+Answer:","John, chapter 11, verse 35.",1,1.0,1
 7Y3sJf9BcHPq,what does an abscess look like on skin,rednessswelling,"[0, 12, 1]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -801,7 +801,7 @@ Information:
 3. Thirteen of Great Britain's colonies rebelled in the American Revolutionary War, beginning in 1775, primarily over representation, local laws and tax issues, and established the United States of America, which was recognised internationally with the signing of the Treaty of Paris on 3 September 1783.
 
 Question: what was the first british colony in america
-Answer:",The British colony in America was Jamestown.,0,1.0,1
+Answer:",The British colony in America was Jamestown.,1,1.0,1
 89vVWg09n70A,when did the first printing press come out,1234,"[40, 1, 36]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -828,7 +828,7 @@ Information:
 3. After Piggy's glasses are stolen by Jack's savages that night so they could make fire, Piggy and Ralph travel to Jack's camp at Castle Rock, attempting to call a meeting using the conch. Piggy insists that everyone be sensible and work together, but Jack's savages refuse to listen. As Piggy speaks, Roger pushes a boulder off a cliff and kills Piggy. Ralph swears revenge on Jack, and Jack takes it as a threat. With his hunters, Jack drives Ralph away by throwing rocks at him. Later that night, Ralph secretly returns to Castle Rock to visit Sam and Eric, who warn him that the hunters will chase after Ralph on Jack's orders to protect himself from Ralph.
 
 Question: who got stabbed in lord of the flies
-Answer:",Sam and Eric.,1,0.0,0
+Answer:",Sam and Eric.,0,0.0,0
 2ZYZI6aFl4de,who does muriel marry in muriel's wedding,South African swimmer David Van Arkle,"[6, 0, 7]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -837,7 +837,7 @@ Information:
 3. After the ceremony, Muriel and David return to David's apartment and he gives her a perfunctory tour of the place. After showing Muriel to her bedroom, David makes his contempt for Muriel known asking ""what kind of person marries someone they don't know?"" to which she replies ""you did."" She says that she too wants to win. Realizing that their relationship will always be platonic, Muriel sits on her bed and contemplates the view.
 
 Question: who does muriel marry in muriel's wedding
-Answer:",David Van Arkle,0,1.0,1
+Answer:",David Van Arkle,1,1.0,1
 A9MZp44eyyur,what is the currency of papua new guinea,kina,"[0, 1, 3]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -873,7 +873,7 @@ Information:
 3. 20 Million Miles to Earth has an 80% positive rating on Rotten Tomatoes, based on ten reviews. Marco Lanzagorta of PopMatters gave the film 9 out of 10 stars, calling it ""required viewing for those interested in modern cinema"".
 
 Question: where was 20 million miles to earth filmed
-Answer:","Rome, Italy.",0,1.0,0
+Answer:","Rome, Italy.",1,1.0,0
 HMHXp8yMB5xt,when have man city won the premier league,2012 and 2014,"[1, 10, 5]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -882,7 +882,7 @@ Information:
 3. After relegation to the Second Division in 1963, the future looked bleak with a record low home attendance of 8,015 against Swindon Town in January 1965. In the summer of 1965, the management team of Joe Mercer and Malcolm Allison was appointed. In the first season under Mercer, City won the Second Division title and made important signings in Mike Summerbee and Colin Bell. Two seasons later, in 1967–68, Manchester City claimed the League Championship for the second time, clinching the title on the final day of the season with a 4–3 win at Newcastle United and beating their close neighbours Manchester United into second place. Further trophies followed: City won the FA Cup in 1969, before achieving European success by winning the European Cup Winners' Cup in 1970, beating Górnik Zabrze 2–1 in Vienna. City also won the League Cup that season, becoming the second English team to win a European trophy and a domestic trophy in the same season.
 
 Question: when have man city won the premier league
-Answer:",2012,0,1.0,1
+Answer:",2012,1,1.0,1
 GFUAGHsNCIvp,where does the lily of the valley grow,"throughout the cool temperate Northern Hemisphere in Asia, and Europe","[0, 10, 2]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -909,7 +909,7 @@ Information:
 3. Less than a month later, on November 16, President Barack Obama and top Democrats pledged to introduce the Dream Act into the House by November 29. The House of Representatives passed the DREAM Act on December 8, 2010, but the bill failed to reach the 60-vote threshold necessary to end debate on the Senate floor (55-41—Motion to invoke cloture on the motion to concur in the House amendment to the Senate amendment No. 3 to H.R. 5281).
 
 Question: what is the status of the dream act
-Answer:",The DREAM Act was introduced in 2007 and failed to reach the 60-vote threshold for debate in the Senate.,0,1.0,0
+Answer:",The DREAM Act was introduced in 2007 and failed to reach the 60-vote threshold for debate in the Senate.,1,1.0,0
 JOLHZyADSgwn,why is hershel keeping walkers in the barn,Hershel believes they are still peopleand can be cured,"[3, 6, 0]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -918,7 +918,7 @@ Information:
 3. ""Secrets"" is the sixth episode of the second season and 12th episode overall of the post-apocalyptic horror television series The Walking Dead. It originally aired on AMC in the United States on November 20, 2011. In this episode, Glenn (Steven Yeun) tells Dale Horvath (Jeffrey DeMunn) that Lori Grimes (Sarah Wayne Callies) is pregnant and there are numerous walkers in the Greene barn. Dale confronts Hershel Greene (Scott Wilson) about hoarding walkers in his barn. Meanwhile, Shane Walsh (Jon Bernthal) attempts to teach Andrea (Laurie Holden) how to use weapons and Lori agonizes over the decision to terminate her pregnancy or keep the baby.
 
 Question: why is hershel keeping walkers in the barn
-Answer:",Hershel keeps walkers in the barn.,0,1.0,1
+Answer:",Hershel keeps walkers in the barn.,1,1.0,1
 X8FgLu5jC7ac,what is an example of an internal stimulus,Homeostatic imbalances,"[0, 6, 19]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -927,7 +927,7 @@ Information:
 3. Though receptors and stimuli are varied, most extrinsic stimuli first generate localized graded potentials in the neurons associated with the specific sensory organ or tissue. In the nervous system, internal and external stimuli can elicit two different categories of responses: an excitatory response, normally in the form of an action potential, and an inhibitory response. When a neuron is stimulated by an excitatory impulse, neuronal dendrites are bound by neurotransmitters which cause the cell to become permeable to a specific type of ion; the type of neurotransmitter determines to which ion the neurotransmitter will become permeable. In excitatory postsynaptic potentials, an excitatory response is generated. This is caused by an excitatory neurotransmitter, normally glutamate binding to a neuron's dendrites, causing an influx of sodium ions through channels located near the binding site.
 
 Question: what is an example of an internal stimulus
-Answer:",internal stimulus,0,0.0,0
+Answer:",internal stimulus,1,0.0,0
 x9MGSL6YNBmO,who played clara on the andy griffith show,Sarah Hope Summers,"[0, 2, 3]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -954,7 +954,7 @@ Information:
 3. The Oral Law explains, based upon the biblical verses, that the Bible mandates a sophisticated five-part monetary form of compensation, consisting of payment for ""Damages, Pain, Medical Expenses, Incapacitation, and Mental Anguish"" — which underlies many modern legal codes. Some rabbinic literature explains, moreover, that the expression, ""An eye for an eye, etc."" suggests that the perpetrator deserves to lose his own eye, but that biblical law treats him leniently. − Paraphrased from the Union of Orthodox Congregations.
 
 Question: where is an eye for an eye found in the bible
-Answer:",Leviticus 24:19–21,0,1.0,1
+Answer:",Leviticus 24:19–21,1,1.0,1
 jDfwMEMVGbRb,who played snow queen in once upon a time,Elizabeth Mitchell,"[0, 6, 4]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -1053,7 +1053,7 @@ Information:
 3. Both the fast and slow solar wind can be interrupted by large, fast-moving bursts of plasma called interplanetary coronal mass ejections, or ICMEs. ICMEs are the interplanetary manifestation of solar coronal mass ejections, which are caused by release of magnetic energy at the Sun. CMEs are often called ""solar storms"" or ""space storms"" in the popular media. They are sometimes, but not always, associated with solar flares, which are another manifestation of magnetic energy release at the Sun. ICMEs cause shock waves in the thin plasma of the heliosphere, launching electromagnetic waves and accelerating particles (mostly protons and electrons) to form showers of ionizing radiation that precede the CME.
 
 Question: what is made up of charged particles that continually escape from the corona
-Answer:","The charged particles that continually escape from the corona are made up of electrons, protons, and alpha particles.",0,1.0,1
+Answer:","The charged particles that continually escape from the corona are made up of electrons, protons, and alpha particles.",1,1.0,1
 ZWrbw4NnMzB5,who tried to steal the declaration of independence,Benjamin Franklin Gates,"[5, 6, 4]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -1080,7 +1080,7 @@ Information:
 3. In the context of k-anonymization problems, a database is a table with n rows and m columns. Each row of the table represents a record relating to a specific member of a population and the entries in the various rows need not be unique. The values in the various columns are the values of attributes associated with the members of the population. The following table is a nonanonymized database consisting of the patient records of some fictitious hospital in Kochi.
 
 Question: a measure using algorithms to publically protect patient identifiable information is
-Answer:",k-anonymity,0,1.0,1
+Answer:",k-anonymity,1,1.0,1
 sOaPjLPAayib,who sings gentle on my mind at the end of i'll be me,The Band Perry,"[5, 1, 8]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -1233,7 +1233,7 @@ Information:
 3. During the peace conference the Commission on the Responsibility of the Authors of the War and on Enforcement of Penalties[a] was established to examine the background of the war. The Commission reasoned that the ""war was premeditated by the Central Powers ... and was the result of acts deliberately committed [by them] to make it unavoidable"", concluding that Germany and Austria-Hungary had ""deliberately worked to defeat all the many conciliatory proposals made by the Entente Powers and their repeated efforts to avoid war."" This conclusion was duly incorporated into the Treaty of Versailles, led by Clemenceau and Lloyd George who were both insistent on the inclusion of an unequivocal statement of Germany's total liability. This left Wilson at odds with the other leaders of the conference. Instead, he proposed a repetition of a note sent by United States Secretary of State Robert Lansing to the German Government on 5 November 1918, stating that the ""Allied Governments ... understand that compensation will be made by Germany for all damage done to the civilian population of the Allies and their property by the aggression of Germany ...""
 
 Question: what was the war guilt clause in the treaty of versailles
-Answer:",War Guilt Clause,0,1.0,0
+Answer:",War Guilt Clause,1,1.0,0
 lsvk0qLzNINS,who wrote the book upon which the last picture show was based,Larry McMurtry,"[0, 26, 20]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -1296,7 +1296,7 @@ Information:
 3. A gamelan is a multi-timbre ensemble consisting of metallophones, xylophones, flutes, gongs, voices, as well as bowed and plucked strings. The hand-played drum called kendhang controls the tempo and rhythm of pieces as well as transitions from one section to another, while one instrument gives melodic cues to indicate treatment or sections of a piece. Some of the instruments that constitute a gamelan in present-day Central Java are shown here:
 
 Question: in javanese gamelan music typical elaborating instruments are
-Answer:",Kendhang,0,0.0,0
+Answer:",Kendhang,1,0.0,0
 HZaqY4qqT1hq,a million ways to die in the west filming locations,"Albuquerque, New MexicoSanta Fe Studio in Santa Fe","[0, 15, 6]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -1396,7 +1396,7 @@ Information:
 3. As of 2010, seventeen states had been categorized as having established BMSB populations, and several other states along the eastern half of the United States were reported as having more than normal numbers of stink bugs. Stink bug populations rise because the climate in the United States is ideal for their reproduction. In optimal conditions an adult stink bug will develop within 35 to 45 days after hatching. Female stink bugs are capable of laying four hundred eggs in their lifetime. BMSB is also capable of producing at least one successful generation per year in all areas of the United States, no matter the climate. In warmer climates, multiple generations can occur annually, which can range from two generations in states such as Virginia to six generations in states such as California, Arizona, Florida, Louisiana, and Texas.
 
 Question: when did stink bugs come to the us
-Answer:",September 1998,0,1.0,1
+Answer:",September 1998,1,1.0,1
 7lxl040LJ44w,who sings lips of an angel country version,Jack Ingram,"[0, 5, 4]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -1414,7 +1414,7 @@ Information:
 3. In the tenth season, Heather dies and Stephanie is given time off like the other interns to grieve. She gets eye surgery after she feels her glasses got annoying. Later, Stephanie works on Meredith's portal vein trial. Stephanie sides with Alex Karev (Justin Chambers) in surgery over Stephanie and Meredith decides she does not want to work with her anymore. Stephanie is invited to April Kepner (Sarah Drew)'s wedding. She questions the logic of her not inviting Jackson and questions whether they're not truly over each other. Jackson assures her otherwise, but tells April he loves her at the wedding, humiliating her in front of everyone. Jackson later apologizes after he is married to April. Stephanie works with Miranda Bailey (Chandra Wilson) on a case of SCID. The patient Braden Morrin's parents consent to them using de-activated HIV as a vector to deliver an enzyme to his body, but before the procedure is done, his mother withdraws consent. Despite this, Bailey proceeds with the procedure, desperate to prove that her research would help people. When Braden's t-cell count jumps overnight, Stephanie confronts Bailey about it and Bailey confirms to her that she had done the treatment without consent. When Bailey comes clean to the parents, Bailey and Stephanie are both involved in legal meetings. When the parents announce their intent to sue and get Bailey's medical license revoked as well as charging her with assault and battery, Stephanie takes the blame, saying that she didn't tell Bailey that the parents had revoked consent and Bailey was covering for her. They drop the charges and Stephanie is suspended for a week.
 
 Question: who was edwards dating on grey's anatomy
-Answer:",Stephanie Edwards was dating Jackson.,0,0.0,0
+Answer:",Stephanie Edwards was dating Jackson.,1,0.0,0
 RZS6WE2oVGzs,the type of reproduction that requires the union of sperm and egg,Human fertilization,"[0, 3, 1]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -1468,7 +1468,7 @@ Information:
 3. The songs feature Foa'i's New Zealand-based vocal group Te Vaka, as well as a choir from Fiji. The soundtrack contains seven original songs, two reprises, and two end-credits versions of songs from the film. Mancina composed the score and produced both the score and the songs. In addition to guitars and strings, the score features Polynesian vocals and percussion, woodwinds made from bamboo from the South Pacific, and traditional hide-covered Tyka drums.
 
 Question: who wrote the song you're welcome from moana
-Answer:",Lin-Manuel Miranda,0,0.0,0
+Answer:",Lin-Manuel Miranda,1,0.0,0
 mfxDubmV85LG,what is the first book in the skulduggery pleasant series,Skulduggery Pleasant,"[0, 1, 2]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -1549,7 +1549,7 @@ Information:
 3. Especially for anti-submarine warfare, most modern frigates have a landing deck and hangar aft to operate helicopters, eliminating the need for the frigate to close with unknown sub-surface threats, and using fast helicopters to attack nuclear submarines which may be faster than surface warships. For this task the helicopter is equipped with sensors such as sonobuoys, wire-mounted dipping sonar and magnetic anomaly detectors to identify possible threats, and torpedoes or depth-charges to attack them.
 
 Question: what is the role of a navy frigate
-Answer:","A navy frigate is used to protect other warships and merchant ships, especially as anti-submarine warfare combatants.",0,1.0,1
+Answer:","A navy frigate is used to protect other warships and merchant ships, especially as anti-submarine warfare combatants.",1,1.0,1
 SfpuNw07tcdt,who used viruses to determine that dna was the molecule of heredity,Alfred HersheyMartha Chase,"[0, 12, 3]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -1630,7 +1630,7 @@ Information:
 3. Article 277 of the 1972 constitution designated Torrijos as the ""Maximum Leader of the Panamanian Revolution"", granting him extraordinary powers for a period of six years, including the power to appoint most government officials and to direct foreign relations. On October 11, 1978, this and other temporary provisions of the 1972 constitution expired, and a series of amendments, ratified by the Torrijos-controlled National Assembly of Municipal Representatives, became law. These amendments called for a gradual return to democratic political processes between 1978 and 1984 and were designed, in part, to assuage US concerns over the undemocratic nature of the Panamanian political system.
 
 Question: amendment giving the us the right of intervention in panama
-Answer:",1972,1,0.0,0
+Answer:",1972,0,0.0,0
 54TEF4eZN23K,what rank is lieutenant colonel in the army,a field grade military officer rank just above the rank of major and just below the rank of colonel,"[0, 13, 1]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -1639,7 +1639,7 @@ Information:
 3. The pay grade for the rank of lieutenant colonel is O-5. In the United States armed forces, the insignia for the rank consists of a silver oak leaf, with slight stylized differences between the Army/Air Force version and the Navy/Marine Corps version.
 
 Question: what rank is lieutenant colonel in the army
-Answer:",Lieutenant colonel.,0,1.0,1
+Answer:",Lieutenant colonel.,1,1.0,1
 SJTj1h05DmzN,in computers which is still used for doing payroll and accounting,Payroll automation,"[0, 3, 4]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -1666,7 +1666,7 @@ Information:
 3. Truman told Congress that ""it must be the policy of the United States to support free people who are resisting attempted subjugation by armed minorities or by outside pressures."" Truman reasoned that because the totalitarian regimes coerced free peoples, they represented a threat to international peace and the national security of the United States. Truman made the plea amid the crisis of the Greek Civil War (1946–49). He argued that if Greece and Turkey did not receive the aid that they urgently needed, they would inevitably fall to communism with grave consequences throughout the region. Because Turkey and Greece were historic rivals, it was considered necessary to help both equally even though the threat to Greece was more immediate. Historian Eric Foner argues the Truman Doctrine ""set a precedent for American assistance to anticommunist regimes throughout the world, no matter how undemocratic, and for the creation of a set of global military alliances directed against the Soviet Union.""
 
 Question: what did the u.s. policy called the truman doctrine promise to do
-Answer:",The Truman Doctrine promised American support for nations threatened by Soviet communism.,0,1.0,0
+Answer:",The Truman Doctrine promised American support for nations threatened by Soviet communism.,1,1.0,0
 25OGKtnwiuNP,what category was ivan when it hit florida,3,"[5, 4, 9]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -1711,7 +1711,7 @@ Information:
 3. The wedding ring is generally worn on the ring finger of the left hand in the former British Empire, certain parts of Western Europe, certain parts of Catholic Central and Eastern Europe (and some not so), and Mexico. These include: Australia, Botswana, Canada, Egypt, Ireland, New Zealand, South Africa, the UK, and the US; France, Italy, Portugal, Sweden, and Finland; Czech Republic, Slovakia, Switzerland, Romania, Croatia, and Slovenia.
 
 Question: what finger do u put a wedding ring on
-Answer:",ring finger,0,1.0,0
+Answer:",ring finger,1,1.0,0
 6Et8DkeAs5BN,where is mount sinai located in the bible,Book of Exodusother books,"[0, 1, 4]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
@@ -1774,7 +1774,7 @@ Information:
 3. The 2014–16 ICC Women's Championship, featuring the top eight ranked teams in women's cricket, was the first phase of qualifying for the World Cup, with the top four teams qualifying automatically. The remaining four places were decided at the 2017 World Cup Qualifier, a ten-team event that was held in Sri Lanka in February 2017. This featured the bottom four teams from the ICC Women's Championship and six other teams.
 
 Question: where is the women's world cup being held
-Answer:",Lord's,1,1.0,1
+Answer:",Lord's,0,1.0,1
 afYpWNkwN12J,which is the characteristic of a line width depth color length,widthlength,"[2, 3, 6]","You are a precise question answering assistant. Read the information below and answer the question with a very short phrase, name, date, or number. Do not write full sentences. Do not repeat the question. Provide only the direct answer.
 
 Information:
