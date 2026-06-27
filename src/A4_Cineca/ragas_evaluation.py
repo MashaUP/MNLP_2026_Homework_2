@@ -38,17 +38,18 @@ OUT_DIR = Path(_env("RAGAS_OUTPUT_DIR", PROJECT_DIR / "output" / "results" / "ra
 SPLIT = _env("RAGAS_SPLIT", "test")
 GROUP = _env("RAGAS_GROUP", "Better_Than_C-3PO")
 
-# Verify these names match `ls $PROJECT_DIR/output/json` on CINECA (A4 may have produced
-# "1.7b" with a dot instead of "1_7b"). Override with RAGAS_RUNS if needed.
+# Names match the actual files on disk (see the notebook's output/json scan).
+# A4 RAGAS is already computed in main.ipynb; the four A4 entries are kept here so the
+# same script can re-run them if needed, but the new value is RAGAS for B1/A1/A3.
 DEFAULT_RUNS = {
     "qwen06b_rag":              JSON_DIR / f"{GROUP}-all-test-qwen-rag.jsonl",
     "smollm2_rag":              JSON_DIR / f"{GROUP}-all-test-smollm2-rag.jsonl",
     "smollm2_fewshot":          JSON_DIR / f"{GROUP}-all-test-smollm2-fewshot.jsonl",
     "smollm2_wikidata":         JSON_DIR / f"{GROUP}-all-test-smollm2-wikidata.jsonl",
-    "qwen17b_prefinetune":      JSON_DIR / f"{GROUP}-all-test-qwen3-1_7b-prefinetune-rag.jsonl",
-    "qwen17b_ft_gold_answer":   JSON_DIR / f"{GROUP}-all-test-qwen3-1_7b-gold-answer.jsonl",
-    "qwen17b_ft_gold_thinking": JSON_DIR / f"{GROUP}-all-test-qwen3-1_7b-gold-thinking.jsonl",
-    "qwen17b_ft_teacher_only":  JSON_DIR / f"{GROUP}-all-test-qwen3-1_7b-qwen3-1_7b-teacher-only.jsonl",
+    "qwen17b_prefinetune":      JSON_DIR / f"{GROUP}-all-test-qwen3-1.7b-prefinetune-rag.jsonl",
+    "qwen17b_ft_gold_answer":   JSON_DIR / f"{GROUP}-all-test-qwen3-1.7b-gold-answer.jsonl",
+    "qwen17b_ft_gold_thinking": JSON_DIR / f"{GROUP}-all-test-qwen3-1.7b-gold-thinking.jsonl",
+    "qwen17b_ft_teacher_only":  JSON_DIR / f"{GROUP}-all-test-qwen3-1.7b-qwen3-1.7b-teacher-only.jsonl",
 }
 
 
