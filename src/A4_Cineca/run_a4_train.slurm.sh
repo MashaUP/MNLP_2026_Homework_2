@@ -128,7 +128,7 @@ export A4_MAX_LENGTH=1024
 # Selects the training recipe inside run_a4_train.py:
 #   gold          -> official short answers, no thinking
 #   gold-thinking -> official short answers, thinking mode, negative-only aug
-#   kd            -> MiMo/llama.cpp teacher labels only
+#   kd            -> MiMo/llama.cpp labels + 25% eligible negative-only aug
 export A4_RUN_TYPE=${A4_RUN_TYPE:-kd}
 export A4_NO_ANSWER_TARGET="Not present in the provided documents."
 # This seed must match teacher generation so "Document 1/2/3" in teacher

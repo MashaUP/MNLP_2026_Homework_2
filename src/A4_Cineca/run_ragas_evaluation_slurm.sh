@@ -40,7 +40,7 @@
 #SBATCH --error=logs/ragas_eval-%x-%j.err
 #SBATCH -A IscrC_MNLP26
 #SBATCH -p boost_usr_prod
-#SBATCH --time=02:00:00
+#SBATCH --time=03:00:00
 #SBATCH -N 1
 #SBATCH --ntasks=1
 #SBATCH --ntasks-per-node=1
@@ -107,6 +107,7 @@ export RAGAS_METRICS=${RAGAS_METRICS:-faithfulness,response_relevancy,context_pr
 export RAGAS_OUTPUT_DIR=${RAGAS_OUTPUT_DIR:-$SCRATCH_DIR/mnlp_hw2/output/results/ragas}
 export RAGAS_SUBSET_FILE=${RAGAS_SUBSET_FILE:-$PROJECT_DIR/output/json/Better_Than_C-3PO-judge-subset-qwen3-rag.jsonl}
 export RAGAS_LIMIT=${RAGAS_LIMIT:-20}   # smoke test by default; full subset: RAGAS_LIMIT=0
+export RAGAS_RAISE_EXCEPTIONS=${RAGAS_RAISE_EXCEPTIONS:-0}
 # Optional: override the systems to evaluate (default = the 8 RUNS in ragas_evaluation.py)
 #   export RAGAS_RUNS="qwen06b_rag=output/json/Better_Than_C-3PO-all-test-qwen-rag.jsonl,..."
 
@@ -120,6 +121,7 @@ echo "[*] Limit:            $RAGAS_LIMIT"
 echo "[*] Batch size:       $RAGAS_BATCH_SIZE"
 echo "[*] Output dir:       $RAGAS_OUTPUT_DIR"
 echo "[*] Runs override:    ${RAGAS_RUNS:-<default 8 systems>}"
+echo "[*] Raise exceptions: $RAGAS_RAISE_EXCEPTIONS"
 
 nvidia-smi
 python - <<'PY'

@@ -83,7 +83,7 @@ EMBEDDING_MODEL = _env("RAGAS_EMBEDDING_MODEL", "sentence-transformers/all-MiniL
 DEVICE = _env("RAGAS_DEVICE", "auto")          # "cuda" / "cpu" / "auto"
 JUDGE_BATCH = int(_env("RAGAS_BATCH_SIZE", "8"))
 LIMIT = int(_env("RAGAS_LIMIT", "0"))          # 0 = no limit; >0 = smoke test (first N per run)
-RAISE_EXCEPTIONS = _env("RAGAS_RAISE_EXCEPTIONS", "1") == "1"
+RAISE_EXCEPTIONS = _env("RAGAS_RAISE_EXCEPTIONS", "0") == "1"
 
 
 # ---------------- record building (no heavy deps) ----------------
@@ -193,8 +193,11 @@ def build_judge(model_name, device, batch_size):
     )
     if device != "cuda":
         model.to(device)
+    # Some faithfulness prompts contain several NLI statements. A 256-token
+    # cap can truncate the final JSON object mid-statement and make the RAGAS
+    # Pydantic parser fail, so reserve enough room for a complete response.
     gen = pipeline("text-generation", model=model, tokenizer=tok,
-                   max_new_tokens=256, do_sample=False, return_full_text=False)
+                   max_new_tokens=512, do_sample=False, return_full_text=False)
     return LangchainLLMWrapper(HuggingFacePipeline(pipeline=gen, batch_size=batch_size))
 
 

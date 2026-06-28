@@ -29,8 +29,8 @@ MODEL_LABEL_FT = "Qwen3-1.7B Fine-Tuned"
 # - gold: official short answer only, no thinking supervision.
 # - gold-thinking: official short answer with thinking mode enabled plus
 #   negative-only augmentation, but no teacher reasoning labels.
-# - kd: teacher-generated reasoning + final answer; rows missing teacher labels
-#   are skipped so the adapter is not silently trained as a gold-answer model.
+# - kd: teacher-generated reasoning + final answer, including the historical
+#   25% negative-only augmentation; rows missing teacher labels are skipped.
 RUN_TYPE = os.environ.get("A4_RUN_TYPE", "kd").strip().lower().replace("_", "-")
 RUN_TYPE_CONFIGS = {
     "gold": {
@@ -55,7 +55,7 @@ RUN_TYPE_CONFIGS = {
         "dev_teacher_distillation_path": None,
         "skip_missing_teacher_targets": True,
         "train_enable_thinking": True,
-        "no_answer_aug_prob": 0.0,
+        "no_answer_aug_prob": 0.25,
     },
 }
 if RUN_TYPE not in RUN_TYPE_CONFIGS:
