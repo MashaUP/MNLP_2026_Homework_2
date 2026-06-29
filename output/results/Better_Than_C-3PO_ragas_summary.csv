@@ -1,0 +1,9 @@
+,faithfulness,answer_relevancy,context_precision,context_recall
+Qwen3_RAG,70.75,58.7,82.42,85.5
+SmolLM2_RAG,62.95,56.86,82.42,85.5
+SmolLM2_FewShot,57.46,55.9,82.42,85.5
+SmolLM2_Wikidata,60.95,55.11,82.29,85.5
+Qwen3-1.7B Base,72.18,44.25,80.92,85.5
+Gold-Answer,77.12,48.91,80.92,85.5
+Gold-Thinking,79.97,41.12,80.92,85.5
+KD-Teacher,83.15,79.83,80.92,85.5
