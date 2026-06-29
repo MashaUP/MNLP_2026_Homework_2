@@ -2,42 +2,38 @@
 README - JSONL FILES MAPPING
 Group Name: Better_Than_C-3PO
 ================================================================================
-All files start with "Better_Than_C-3PO-". Test-set files use the "-all-test-"
-infix and blind-set files use the "-blind-" infix, following the convention
-[group_name]-all-test-[model]-[variant].jsonl / [group_name]-blind-[model]-[variant].jsonl.
-As required, we submit only the RAG outputs of [B1] (baseline and Oracle are
-visible in the code but not exported), plus our additional-requirement outputs.
+All files start with "Better_Than_C-3PO-". The token [all-test/blind] indicates
+that two files exist for each system: one on the full test set (2000 queries)
+and one on the blind set (1322 queries). Every prediction file follows the schema
+{query_id, retrieved_chunks, augmented_prompt, generated_answer}; some A4 files
+additionally carry {query, gold_answer} used only for offline analysis.
 
---- Base Requirement [B1] - RAG outputs ---
+--- [B1] Base Retrieval-Augmented Generation (required) ---
+[all-test/blind]-qwen-rag.jsonl: RAG outputs of Qwen3-0.6B (model 1), top_k=3.
+[all-test/blind]-smollm2-rag.jsonl: RAG outputs of SmolLM2-360M-Instruct (model 2), top_k=3.
 
-[all-test/blind]-qwen-rag.jsonl: RAG answers of Qwen3-0.6B (top_k=3).
+--- [B2] LLM-as-a-Judge subset (required) ---
+judge-subset-qwen3-rag.jsonl: 200-query subset for the best RAG model (Qwen3-0.6B), with
+  one LLM-judge verdict (llm_judge_a) and two human annotations (annotator_1, annotator_2).
 
-[all-test/blind]-smollm2-rag.jsonl: RAG answers of SmolLM2-360M-Instruct (top_k=3).
+--- [A1] Dynamic Few-Shot Prompting ---
+[all-test/blind]-smollm2-fewshot.jsonl: SmolLM2 RAG with TF-IDF-selected few-shot demonstrations.
 
---- Additional Requirements [A1, A3] - SmolLM2 prompting strategies ---
+--- [A3] Wikidata Knowledge-Graph Enrichment ---
+[all-test/blind]-smollm2-wikidata.jsonl: SmolLM2 RAG with Wikidata facts injected into the context.
+[all-test/blind]-wikidata-info.jsonl: Auxiliary file with the Wikidata facts retrieved per query
+  (schema {query_id, wikidata_info}); not a prediction file, included for reproducibility.
 
-[all-test/blind]-smollm2-fewshot.jsonl: [A1] SmolLM2 with dynamic few-shot
-demonstrations selected per query (TF-IDF), layered on top of the RAG prompt.
+--- [A4] LoRA Fine-Tuning of Qwen3-1.7B (CINECA) ---
+[all-test/blind]-qwen3-1_7b-prefinetune-rag.jsonl: Qwen3-1.7B RAG before fine-tuning (baseline).
+[all-test/blind]-qwen3-1_7b-gold-answer.jsonl: LoRA fine-tuned on gold short answers.
+[all-test/blind]-qwen3-1_7b-gold-thinking.jsonl: LoRA fine-tuned on gold answer + reasoning trace.
+[all-test/blind]-qwen3-1_7b-qwen3-1_7b-teacher-only.jsonl: LoRA fine-tuned via knowledge
+  distillation (teacher-only targets).
+blind-qwen3-1_7b-finetuned.jsonl: Final selected LoRA fine-tuned Qwen3-1.7B (gold-answer recipe),
+  used as the primary A4 blind submission.
 
-[all-test/blind]-smollm2-wikidata.jsonl: [A3] SmolLM2 RAG with the context
-enriched by structured facts retrieved from Wikidata.
-
-[all-test/blind]-wikidata-info.jsonl: [A3] auxiliary file with the raw Wikidata
-facts fetched per query (companion to the file above, not a model output).
-
---- Additional Requirement [A4] - Qwen3-1.7B fine-tuning (CINECA) ---
-
-[all-test/blind]-qwen3-1.7b-prefinetune-rag.jsonl: RAG answers of the untuned
-Qwen3-1.7B base model (A4 comparison baseline).
-
-[all-test/blind]-qwen3-1.7b-finetuned-rag.jsonl: RAG answers of Qwen3-1.7B
-fine-tuned with a LoRA adapter.
-
---- Evaluation subset ---
-
-[group_name]-judge-subset-[model].jsonl: the 200-sample subset of the best RAG
-model with the LLM-judge score (llm_judge_a) and the two human annotations
-(annotator_1, annotator_2).
-
-inference-times.json: recorded inference times for the efficiency analysis.
-================================================================================
+--- Auxiliary (not submission predictions) ---
+output/results/ragas/*.json: RAGAS evaluation outputs (faithfulness, answer_relevancy,
+  context_precision, context_recall) per system; reported in the paper only.
+inference-times.json: Recorded inference times per configuration (efficiency analysis).
