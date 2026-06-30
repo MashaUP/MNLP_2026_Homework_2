@@ -3707,32 +3707,27 @@ else:
 
 ragas_dir = os.path.join(results_dir, "ragas")
 os.makedirs(images_dir, exist_ok=True)
+group_name = globals().get("group_name", "Better_Than_C-3PO")
 
 # File names mirror the final A4 runs:
 # - PreFineTune: base Qwen3-1.7B RAG before LoRA.
 # - Gold Answer: LoRA trained on short gold answers.
-# - Gold Thinking: LoRA trained on short gold answers with thinking mode and no-answer augmentation.
 # - KD Teacher: LoRA trained only on filtered llama.cpp/MiMo teacher labels.
 a4_runs = {
     "PreFineTune": {
         "label": "Pre fine-tune",
         "automatic": os.path.join(results_dir, "qwen3_1_7b_prefinetune_test.json"),
-        "ragas": os.path.join(ragas_dir, "prefinetune_test_ragas_results.json"),
+        "ragas": os.path.join(ragas_dir, "qwen17b_prefinetune_test_ragas_results.json"),
     },
     "GoldAnswer": {
         "label": "Gold answer",
         "automatic": os.path.join(results_dir, "qwen3_1_7b_gold-answer_test.json"),
-        "ragas": os.path.join(ragas_dir, "gold_answer_test_ragas_results.json"),
-    },
-    "GoldThinking": {
-        "label": "Gold thinking",
-        "automatic": os.path.join(results_dir, "qwen3_1_7b_gold-thinking_test.json"),
-        "ragas": os.path.join(ragas_dir, "gold_thinking_test_ragas_results.json"),
+        "ragas": os.path.join(ragas_dir, "qwen17b_ft_gold_answer_test_ragas_results.json"),
     },
     "KDTeacher": {
         "label": "KD teacher",
         "automatic": os.path.join(results_dir, "qwen3_1_7b_qwen3-1.7b-teacher-only_test.json"),
-        "ragas": os.path.join(ragas_dir, "teacher_only_test_ragas_results.json"),
+        "ragas": os.path.join(ragas_dir, "qwen17b_ft_teacher_only_test_ragas_results.json"),
     },
 }
 
@@ -3752,6 +3747,20 @@ def _ragas_means(path):
     rows = _load_json(path)
     if rows is None:
         return {}, {}
+    if isinstance(rows, dict):
+        means = {
+            metric: float(rows.get(metric, np.nan)) * 100
+            for metric in ragas_metrics
+        }
+        counts = {
+            f"{metric}_valid": int(not np.isnan(means[metric]))
+            for metric in ragas_metrics
+        }
+        counts.update({
+            f"{metric}_nan": int(np.isnan(means[metric]))
+            for metric in ragas_metrics
+        })
+        return means, counts
     df = pd.DataFrame(rows)
     means, counts = {}, {}
     for metric in ragas_metrics:
@@ -3799,17 +3808,13 @@ except NameError:
 colors = {
     "Pre fine-tune": "#4C78A8",
     "Gold answer": "#59A14F",
-    "Gold thinking": "#F28E2B",
     "KD teacher": "#B07AA1",
 }
 
 
-def _save_a4_figure(fig, png_path):
-    """Save A4 plots as both PNG previews and PDF report-ready figures."""
-    pdf_path = os.path.splitext(png_path)[0] + ".pdf"
-    fig.savefig(png_path, dpi=300, bbox_inches="tight")
+def _save_a4_figure(fig, pdf_path):
+    """Save an A4 plot as a report-ready vector PDF."""
     fig.savefig(pdf_path, bbox_inches="tight")
-    print(f"[*] Saved: {png_path}")
     print(f"[*] Saved: {pdf_path}")
     return pdf_path
 
@@ -3835,7 +3840,7 @@ for i in range(heatmap_df.shape[0]):
 cbar = fig.colorbar(im, ax=ax)
 cbar.set_label("score (%)")
 fig.tight_layout()
-heatmap_path = os.path.join(images_dir, "a4_auto_ragas_metrics_heatmap.png")
+heatmap_path = os.path.join(images_dir, f"{group_name}_a4_auto_ragas_metrics_heatmap.pdf")
 _save_a4_figure(fig, heatmap_path)
 _show_or_close(fig)
 
@@ -3863,7 +3868,7 @@ grouped_bar(axes[0], a4_summary_df, ["EM", "subEM", "METEOR", "BERTScore_F1"], "
 axes[0].set_ylabel("score (%)")
 grouped_bar(axes[1], a4_summary_df, ragas_metrics, "RAGAS Metrics", show_legend=True)
 fig.tight_layout()
-bars_path = os.path.join(images_dir, "a4_auto_vs_ragas_grouped_bars.png")
+bars_path = os.path.join(images_dir, f"{group_name}_a4_auto_vs_ragas_grouped_bars.pdf")
 _save_a4_figure(fig, bars_path)
 _show_or_close(fig)
 
@@ -3898,7 +3903,7 @@ handles, labels = ax.get_legend_handles_labels()
 by_label = dict(zip(labels, handles))
 ax.legend(by_label.values(), by_label.keys(), title="Run", bbox_to_anchor=(1.02, 1), loc="upper left")
 fig.tight_layout()
-tradeoff_path = os.path.join(images_dir, "a4_overlap_vs_ragas_tradeoff.png")
+tradeoff_path = os.path.join(images_dir, f"{group_name}_a4_overlap_vs_ragas_tradeoff.pdf")
 _save_a4_figure(fig, tradeoff_path)
 _show_or_close(fig)
 
@@ -3928,7 +3933,7 @@ if not base.empty:
     ax.grid(axis="y", alpha=0.25)
     ax.legend(title="Run", bbox_to_anchor=(1.02, 1), loc="upper left")
     fig.tight_layout()
-    delta_path = os.path.join(images_dir, "a4_delta_vs_prefinetune.png")
+    delta_path = os.path.join(images_dir, f"{group_name}_a4_delta_vs_prefinetune.pdf")
     _save_a4_figure(fig, delta_path)
     _show_or_close(fig)
 

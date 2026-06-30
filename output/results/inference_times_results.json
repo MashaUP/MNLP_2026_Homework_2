@@ -1,9 +1,9 @@
 {
     "Qwen3_Baseline": 290.92860889434814,
     "Qwen3_RAG": 686.0259373188019,
-    "Qwen3_Oracle": 516.0278716087341,
     "SmolLM2_Baseline": 604.3400514125824,
     "SmolLM2_RAG": 816.2806587219238,
-    "SmolLM2_Oracle": 337.2358407974243,
-    "SmolLM2_FewShot": 1057.001116514206
+    "SmolLM2_FewShot": 1057.001116514206,
+    "Qwen3_Oracle": 516.03,
+    "SmolLM2_Oracle": 337.24
 }
