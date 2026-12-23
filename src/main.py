@@ -2081,7 +2081,7 @@ print("[*] Starting data extraction from Wikidata...")
 WIKIDATA_ENDPOINT = "https://query.wikidata.org/sparql"
 HEADERS = {
     "Accept": "application/json",
-    "User-Agent": "MNLP_Homework2_A3/1.0 (andreamasciarelli2@gmail.com)"
+    "User-Agent": "MNLP_Homework2_A3/1.0 (...)"
 }
 
 # Useful properties for QA
