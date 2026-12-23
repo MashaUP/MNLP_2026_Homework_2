@@ -1,0 +1,20 @@
+# Rebuilt from the imports: the original environment was not saved, so versions are not pinned.
+torch
+transformers
+datasets
+accelerate
+numpy
+pandas
+scikit-learn
+nltk
+tqdm
+requests
+matplotlib
+seaborn
+bert-score
+qa-metrics          # RewardBert, section A2. Needs Python 3.12 or older
+
+# Only for src/A4_Cineca
+peft
+ragas
+langchain-huggingface
