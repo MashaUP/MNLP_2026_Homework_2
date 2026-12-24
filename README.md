@@ -11,7 +11,7 @@
 
 Without context both small models answer fewer than 1 question in 100 word for word. Three retrieved passages bring Qwen3-0.6B to 26%, and a LoRA adapter trained on short answers brings Qwen3-1.7B to 47%. Forcing the right passage in first position adds only 2 to 3 points: the retriever is already good, reading is the bottleneck.
 
-> **Part 2 of 2.** The passages come from the best retriever of [MNLP_2026_Homework_1](https://github.com/MashaUP/MNLP_2026_Homework_1) (MiniLM fine-tuned with in-batch negatives, MRR 0.733).
+> **Part 2 of 2.** The passages come from the best retriever of [Dense_Retrieval_For_Question_Answering](https://github.com/MashaUP/Dense_Retrieval_For_Question_Answering) (MiniLM fine-tuned with in-batch negatives, MRR 0.733).
 
 ## The pipeline
 
